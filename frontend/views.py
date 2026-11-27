@@ -225,13 +225,6 @@ def render_login():
             st.error(api_error)
             return
 
-        token = data.get("access_token")
-        user = data.get("user")
-        if not token or not user:
-            st.error("The backend returned an unexpected response. Please try again.")
-            return
-
-        log_in(token, user)
-        st.rerun()
+        
 
 
