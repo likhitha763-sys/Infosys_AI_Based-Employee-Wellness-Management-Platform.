@@ -73,11 +73,6 @@ def render_sidebar(logged_in):
         st.divider()
         st.caption(DISCLAIMER)
         st.divider()
-        st.caption(f"Backend address: {api_client.API_BASE_URL}")
-        if api_client.backend_is_online():
-            st.success("Backend: connected")
-        else:
-            st.error("Backend: not reachable")
 
 
 # ---------------------------------------------------------------------------

@@ -27,7 +27,6 @@ FINETUNED_THRESHOLD = 0.70  # decision threshold chosen on the validation set (M
 MENU_PAGES = [
     "Dashboard",
     "Wellness Check-in",
-    "Emotion Analytics",
     "Model Performance",
     "Wellness Goals",
     "Wellness Resources",
@@ -919,8 +918,6 @@ def render_dashboard():
         dashboard_page.render_mood_dashboard()
     elif choice == "Wellness Check-in":
         render_checkin()
-    elif choice == "Emotion Analytics":
-        render_emotion_analytics()
     elif choice == "Model Performance":
         model_performance_page.render_model_performance()
     elif choice == "Wellness Goals":
