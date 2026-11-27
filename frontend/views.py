@@ -73,6 +73,8 @@ def render_sidebar(logged_in):
         st.divider()
         st.caption(DISCLAIMER)
         st.divider()
+        if not api_client.backend_is_online():
+            st.warning("MoodMentor cannot reach its service right now. Please try again in a moment.")
 
 
 # ---------------------------------------------------------------------------
@@ -219,6 +221,10 @@ def render_login():
             st.error(error)
             return
 
+
+            log_in(data["access_token"], data["user"])
+            st.rerun()
+            
         with st.spinner("Logging in..."):
             data, api_error = api_client.login_user(email.strip(), password)
         if api_error:
