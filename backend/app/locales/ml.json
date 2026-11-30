@@ -1,0 +1,18 @@
+{
+  "app_tagline": "നിങ്ങളുടെ വൈകാരിക ക്ഷേമ കൂട്ടുകാരൻ",
+  "nav_dashboard": "ഡാഷ്ബോർഡ്",
+  "nav_analyze": "വിശകലനം",
+  "nav_history": "ചരിത്രം",
+  "nav_goals": "ലക്ഷ്യങ്ങൾ",
+  "nav_resources": "വിഭവങ്ങൾ",
+  "nav_screen_time": "സ്ക്രീൻ സമയം",
+  "nav_settings": "ക്രമീകരണങ്ങൾ",
+  "btn_login": "ലോഗിൻ",
+  "btn_logout": "ലോഗൗട്ട്",
+  "btn_register": "അക്കൗണ്ട് സൃഷ്ടിക്കുക",
+  "btn_save": "സേവ് ചെയ്യുക",
+  "language_label": "ഭാഷ",
+  "language_saved": "ഭാഷ അപ്ഡേറ്റ് ചെയ്തു.",
+  "disclaimer": "MoodMentor പിന്തുണ നൽകുന്ന നിർദ്ദേശങ്ങൾ നൽകുന്നു. ഇത് ഒരു മാനസികാരോഗ്യ അവസ്ഥയും നിർണയിക്കുന്നില്ല.",
+  "today_screen_time": "ഇന്നത്തെ സ്ക്രീൻ സമയം"
+}

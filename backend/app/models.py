@@ -2,7 +2,7 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -24,6 +24,17 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
+        # Milestone 3: language choice and screen-time consent
+    preferred_language: Mapped[str] = mapped_column(
+        String(5), default="en", server_default="en"
+    )
+    screen_time_consent: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0"
+    )
+    screen_time_consent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    
     analyses: Mapped[list["Analysis"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
@@ -69,3 +80,46 @@ class Goal(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     user: Mapped["User"] = relationship(back_populates="goals")
+    
+class UsageSession(Base):
+    """One visit to MoodMentor, from opening the app until leaving or going idle."""
+
+    __tablename__ = "usage_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    active_seconds: Mapped[int] = mapped_column(default=0)
+
+
+class DailyUsage(Base):
+    """Total active seconds for one user on one day."""
+
+    __tablename__ = "daily_usage"
+    __table_args__ = (
+        UniqueConstraint("user_id", "usage_date", name="uq_daily_usage_user_date"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    usage_date: Mapped[date] = mapped_column(Date, index=True)
+    total_seconds: Mapped[int] = mapped_column(default=0)
+
+
+class ActivityUsage(Base):
+    """Active seconds for one activity (journal, recommendations...) on one day."""
+
+    __tablename__ = "activity_usage"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "usage_date", "activity", name="uq_activity_usage_user_date_activity"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    usage_date: Mapped[date] = mapped_column(Date, index=True)
+    activity: Mapped[str] = mapped_column(String(30))
+    seconds: Mapped[int] = mapped_column(default=0)

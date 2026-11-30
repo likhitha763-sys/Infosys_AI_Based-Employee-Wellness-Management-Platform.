@@ -20,6 +20,9 @@ DASHBOARD_URL = f"{API_BASE_URL}/api/dashboard"
 EXPORT_URL = f"{API_BASE_URL}/api/history/export"
 GOALS_URL = f"{API_BASE_URL}/api/goals"
 RESOURCES_URL = f"{API_BASE_URL}/api/resources"
+LANGUAGES_URL = f"{API_BASE_URL}/api/languages"
+TRANSLATIONS_URL = f"{API_BASE_URL}/api/translations"
+LANGUAGE_SETTING_URL = f"{API_BASE_URL}/api/settings/language"
 
 
 REQUEST_TIMEOUT = 30  # seconds
@@ -189,3 +192,27 @@ def delete_all_goals(token):
 def get_resources(token):
     """Fetch the wellness resources and help contacts. Returns (data, error)."""
     return send_request("GET", RESOURCES_URL, token=token)
+
+# ---------------------------------------------------------------------------
+# Language
+# ---------------------------------------------------------------------------
+
+
+def get_languages():
+    """Fetch the languages that can be chosen. No login needed."""
+    return send_request("GET", LANGUAGES_URL)
+
+
+def get_translations(code):
+    """Fetch every interface text for one language. No login needed."""
+    return send_request("GET", f"{TRANSLATIONS_URL}/{code}")
+
+
+def get_user_language(token):
+    """Fetch the logged-in user's saved language. Returns ({language, name}, error)."""
+    return send_request("GET", LANGUAGE_SETTING_URL, token=token)
+
+
+def set_user_language(token, code):
+    """Save the logged-in user's language. Returns ({language, name}, error)."""
+    return send_request("PATCH", LANGUAGE_SETTING_URL, token=token, payload={"language": code})

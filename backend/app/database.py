@@ -32,6 +32,11 @@ LATER_COLUMNS = {
         "predicted_emotion": "VARCHAR(30)",
         "emotion_confidence": "FLOAT",
     },
+    "users": {
+        "preferred_language": "VARCHAR(5) DEFAULT 'en'",
+        "screen_time_consent": "BOOLEAN DEFAULT 0",
+        "screen_time_consent_at": "DATETIME",
+    },
 }
 
 

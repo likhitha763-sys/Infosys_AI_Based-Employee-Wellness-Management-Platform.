@@ -2,7 +2,7 @@
 
 This module contains no web code. FastAPI (main.py) calls these functions.
 """
-
+from .i18n import is_supported
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -14,6 +14,8 @@ from .security import hash_password, validate_password_strength, verify_password
 class EmailAlreadyRegisteredError(Exception):
     """Raised when an account with this email already exists."""
 
+class UnsupportedLanguageError(ValueError):
+    """Raised when a language code is not in the supported list."""
 
 # A hash of a throwaway password. Checking a login for an unknown email
 # against it takes about as long as a real check, so the response time does
@@ -71,4 +73,14 @@ def authenticate_user(db: Session, email, password):
         return None
     if not verify_password(password, user.password_hash):
         return None
+    return user
+
+def set_preferred_language(db: Session, user, language):
+    """Save the user's language. Raises UnsupportedLanguageError."""
+    code = language.strip().lower()
+    if not is_supported(code):
+        raise UnsupportedLanguageError("This language is not supported.")
+    user.preferred_language = code
+    db.commit()
+    db.refresh(user)
     return user

@@ -320,3 +320,14 @@ class DashboardResponse(BaseModel):
     sentiment_counts: list[SentimentCount]
     emotion_counts: list[EmotionCount]
     rhythm: list[RhythmPoint]
+    
+from pydantic import BaseModel
+
+
+class LanguageUpdate(BaseModel):
+    language: str
+
+
+class LanguageResponse(BaseModel):
+    language: str
+    name: str

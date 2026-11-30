@@ -1,0 +1,18 @@
+{
+  "app_tagline": "आपका भावनात्मक कल्याण साथी",
+  "nav_dashboard": "डैशबोर्ड",
+  "nav_analyze": "विश्लेषण",
+  "nav_history": "इतिहास",
+  "nav_goals": "लक्ष्य",
+  "nav_resources": "संसाधन",
+  "nav_screen_time": "स्क्रीन टाइम",
+  "nav_settings": "सेटिंग्स",
+  "btn_login": "लॉग इन करें",
+  "btn_logout": "लॉग आउट करें",
+  "btn_register": "खाता बनाएँ",
+  "btn_save": "सहेजें",
+  "language_label": "भाषा",
+  "language_saved": "भाषा अपडेट हो गई।",
+  "disclaimer": "MoodMentor सहायक सुझाव देता है। यह किसी भी मानसिक स्वास्थ्य स्थिति का निदान नहीं करता।",
+  "today_screen_time": "आज का स्क्रीन टाइम"
+}

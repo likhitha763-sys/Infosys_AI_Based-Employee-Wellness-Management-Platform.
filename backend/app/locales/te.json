@@ -1,0 +1,18 @@
+{
+  "app_tagline": "మీ భావోద్వేగ శ్రేయస్సు తోడు",
+  "nav_dashboard": "డాష్‌బోర్డ్",
+  "nav_analyze": "విశ్లేషణ",
+  "nav_history": "చరిత్ర",
+  "nav_goals": "లక్ష్యాలు",
+  "nav_resources": "వనరులు",
+  "nav_screen_time": "స్క్రీన్ టైమ్",
+  "nav_settings": "సెట్టింగ్‌లు",
+  "btn_login": "లాగిన్",
+  "btn_logout": "లాగౌట్",
+  "btn_register": "ఖాతా సృష్టించండి",
+  "btn_save": "సేవ్ చేయండి",
+  "language_label": "భాష",
+  "language_saved": "భాష నవీకరించబడింది.",
+  "disclaimer": "MoodMentor సహాయక సూచనలను అందిస్తుంది. ఇది ఏ మానసిక ఆరోగ్య పరిస్థితినీ నిర్ధారించదు.",
+  "today_screen_time": "ఈ రోజు స్క్రీన్ టైమ్"
+}

@@ -34,7 +34,7 @@ Base.metadata.create_all(engine)
 
 print("1. Tables")
 tables = set(inspect(engine).get_table_names())
-check("'users' and 'analyses' tables exist", tables == {"users", "analyses"})
+check("'users' and 'analyses' tables exist", {"users", "analyses"} <= tables)
 user_columns = {column["name"] for column in inspect(engine).get_columns("users")}
 check("users has email and password_hash columns", {"email", "password_hash"} <= user_columns)
 

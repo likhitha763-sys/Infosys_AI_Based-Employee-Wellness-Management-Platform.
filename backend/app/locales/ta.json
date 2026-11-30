@@ -1,0 +1,18 @@
+{
+  "app_tagline": "உங்கள் உணர்வு நல்வாழ்வுத் துணை",
+  "nav_dashboard": "டாஷ்போர்டு",
+  "nav_analyze": "பகுப்பாய்வு",
+  "nav_history": "வரலாறு",
+  "nav_goals": "இலக்குகள்",
+  "nav_resources": "வளங்கள்",
+  "nav_screen_time": "திரை நேரம்",
+  "nav_settings": "அமைப்புகள்",
+  "btn_login": "உள்நுழை",
+  "btn_logout": "வெளியேறு",
+  "btn_register": "கணக்கை உருவாக்கு",
+  "btn_save": "சேமி",
+  "language_label": "மொழி",
+  "language_saved": "மொழி புதுப்பிக்கப்பட்டது.",
+  "disclaimer": "MoodMentor ஆதரவான பரிந்துரைகளை வழங்குகிறது. இது எந்த மனநல நிலையையும் கண்டறியாது.",
+  "today_screen_time": "இன்றைய திரை நேரம்"
+}

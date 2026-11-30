@@ -1,0 +1,18 @@
+{
+  "app_tagline": "Your emotional wellness companion",
+  "nav_dashboard": "Dashboard",
+  "nav_analyze": "Analyze",
+  "nav_history": "History",
+  "nav_goals": "Goals",
+  "nav_resources": "Resources",
+  "nav_screen_time": "Screen Time",
+  "nav_settings": "Settings",
+  "btn_login": "Log in",
+  "btn_logout": "Log out",
+  "btn_register": "Create account",
+  "btn_save": "Save",
+  "language_label": "Language",
+  "language_saved": "Language updated.",
+  "disclaimer": "MoodMentor offers supportive suggestions. It does not diagnose any mental health condition.",
+  "today_screen_time": "Today's screen time"
+}

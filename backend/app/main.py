@@ -45,6 +45,8 @@ from .schemas import (
     GoalResponse,
     GoalsResponse,
     GoalUpdate,
+    LanguageResponse,
+    LanguageUpdate,
 )
 from .security import (
     SecurityConfigError,
@@ -61,6 +63,14 @@ from .users import (
     authenticate_user,
     create_user,
     get_user_by_id,
+    UnsupportedLanguageError,
+    set_preferred_language,
+)
+from .i18n import (
+    DEFAULT_LANGUAGE,
+    SUPPORTED_LANGUAGES,
+    get_translations,
+    is_supported,
 )
 from .safety import check_urgent
 from .goals import (
@@ -260,6 +270,62 @@ def read_current_user(current_user: User = Depends(get_current_user)):
     """Return the logged-in user. Requires a login token."""
     return current_user
 
+# ---------------------------------------------------------------------------
+# Language
+# ---------------------------------------------------------------------------
+
+
+def language_payload(code):
+    """The user's language code plus its name, falling back to English."""
+    if not is_supported(code or ""):
+        code = DEFAULT_LANGUAGE
+    return {"language": code, "name": SUPPORTED_LANGUAGES[code]}
+
+
+@app.get("/api/languages", tags=["Language"])
+def list_languages():
+    """All languages that can be chosen. No login needed (the login page uses it)."""
+    return {
+        "default": DEFAULT_LANGUAGE,
+        "languages": [
+            {"code": code, "name": name} for code, name in SUPPORTED_LANGUAGES.items()
+        ],
+    }
+
+
+@app.get("/api/translations/{code}", tags=["Language"])
+def read_translations(code: str):
+    """All interface texts for one language. No login needed."""
+    code = code.strip().lower()
+    if not is_supported(code):
+        raise HTTPException(status_code=404, detail="Language not supported.")
+    return {"language": code, "texts": get_translations(code)}
+
+
+@app.get("/api/settings/language", response_model=LanguageResponse, tags=["Language"])
+def read_language(current_user: User = Depends(get_current_user)):
+    """Return the logged-in user's saved language."""
+    return language_payload(current_user.preferred_language)
+
+
+@app.patch("/api/settings/language", response_model=LanguageResponse, tags=["Language"])
+def update_language(
+    request: LanguageUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Save the logged-in user's language."""
+    try:
+        user = set_preferred_language(db, current_user, request.language)
+    except UnsupportedLanguageError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        db.rollback()
+        logger.exception("Could not save the language")
+        raise HTTPException(
+            status_code=500, detail="The language could not be saved. Please try again."
+        )
+    return language_payload(user.preferred_language)
 
 # ---------------------------------------------------------------------------
 # Sentiment analysis (login required; every result is saved)
