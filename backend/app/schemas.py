@@ -331,3 +331,13 @@ class LanguageUpdate(BaseModel):
 class LanguageResponse(BaseModel):
     language: str
     name: str
+    
+from typing import Literal
+
+
+class ScreenTimeSettingsUpdate(BaseModel):
+    enabled: bool
+
+
+class ScreenTimeHeartbeat(BaseModel):
+    activity: Literal["dashboard", "journal", "recommendations", "goals", "other"] = "other"

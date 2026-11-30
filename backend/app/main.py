@@ -9,7 +9,6 @@ import os
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
-
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
@@ -47,6 +46,8 @@ from .schemas import (
     GoalUpdate,
     LanguageResponse,
     LanguageUpdate,
+    ScreenTimeHeartbeat,
+    ScreenTimeSettingsUpdate,
 )
 from .security import (
     SecurityConfigError,
@@ -72,6 +73,7 @@ from .i18n import (
     get_translations,
     is_supported,
 )
+from .screen_time import delete_usage, get_today, record_heartbeat, set_consent
 from .safety import check_urgent
 from .goals import (
     GoalLimitError,
@@ -563,3 +565,82 @@ def remove_all_goals(
             status_code=500, detail="Your goals could not be deleted. Please try again."
         )
     return {"deleted": deleted}   
+
+# ---------------------------------------------------------------------------
+# Screen time (login required; tracking only happens after the user opts in)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/screen-time/settings", tags=["Screen time"])
+def read_screen_time_settings(current_user: User = Depends(get_current_user)):
+    """Whether screen-time tracking is switched on for the logged-in user."""
+    return {
+        "enabled": bool(current_user.screen_time_consent),
+        "consent_at": current_user.screen_time_consent_at,
+    }
+
+
+@app.patch("/api/screen-time/settings", tags=["Screen time"])
+def update_screen_time_settings(
+    request: ScreenTimeSettingsUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Opt in to or out of screen-time tracking."""
+    try:
+        user = set_consent(db, current_user, request.enabled)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not save the screen-time setting")
+        raise HTTPException(
+            status_code=500, detail="The setting could not be saved. Please try again."
+        )
+    return {"enabled": bool(user.screen_time_consent), "consent_at": user.screen_time_consent_at}
+
+
+@app.post("/api/screen-time/heartbeat", tags=["Screen time"])
+def screen_time_heartbeat(
+    request: ScreenTimeHeartbeat,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The frontend calls this while the user is active. Ignored if tracking is off."""
+    try:
+        return record_heartbeat(db, current_user, request.activity)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not record screen time")
+        raise HTTPException(
+            status_code=500, detail="Screen time could not be recorded."
+        )
+
+
+@app.get("/api/screen-time/today", tags=["Screen time"])
+def read_screen_time_today(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Today's screen time for the logged-in user."""
+    try:
+        return get_today(db, current_user)
+    except Exception:
+        logger.exception("Could not read today's screen time")
+        raise HTTPException(
+            status_code=500, detail="Your screen time could not be loaded. Please try again."
+        )
+
+
+@app.delete("/api/screen-time", tags=["Screen time"])
+def remove_screen_time(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete all of the logged-in user's screen-time records."""
+    try:
+        return {"deleted": delete_usage(db, current_user.id)}
+    except Exception:
+        db.rollback()
+        logger.exception("Could not delete screen time")
+        raise HTTPException(
+            status_code=500, detail="Your screen-time records could not be deleted."
+        )
