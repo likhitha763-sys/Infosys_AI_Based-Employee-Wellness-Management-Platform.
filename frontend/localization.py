@@ -52,36 +52,52 @@ def language_options():
 
 
 def use_saved_language(token):
-    """After login: switch the screen to the language saved in the user's profile."""
+    """After login: ask the sidebar to switch to the language saved in the profile."""
     data, error = api_client.get_user_language(token)
     if data and not error:
-        st.session_state["language"] = data["language"]
+        st.session_state["pending_language"] = data["language"]
 
 
-def render_language_selector(token=None):
+def _on_language_change():
+    """Runs when the user picks a language: apply it, and save it if logged in."""
+    code = st.session_state.get("language_select", DEFAULT_LANGUAGE)
+    st.session_state["language"] = code
+    st.session_state.pop("language_error", None)
+
+    token = st.session_state.get("token")
+    if not token:
+        return
+    try:
+        _, error = api_client.set_user_language(token, code)
+    except api_client.SessionExpiredError:
+        return  # the page itself will ask the user to log in again
+    if error:
+        st.session_state["language_error"] = error
+
+
+def render_language_selector():
     """A language dropdown. If logged in, the choice is saved to the user's profile."""
     options = language_options()
     codes = list(options)
+
+    pending = st.session_state.pop("pending_language", None)
+    if pending in codes:
+        st.session_state["language"] = pending
+        st.session_state["language_select"] = pending
+
     current = current_language()
     if current not in codes:
         current = DEFAULT_LANGUAGE
+    if st.session_state.get("language_select") not in codes:
+        st.session_state["language_select"] = current
 
-    chosen = st.selectbox(
+    st.selectbox(
         t("language_label"),
         codes,
-        index=codes.index(current),
         format_func=lambda code: options[code],
         key="language_select",
+        on_change=_on_language_change,
     )
-    if chosen == current:
-        return
-
-    st.session_state["language"] = chosen
-    if token:
-        try:
-            _, error = api_client.set_user_language(token, chosen)
-        except api_client.SessionExpiredError:
-            return  # the page itself will ask the user to log in again
-        if error:
-            st.warning(error)
-    st.rerun()
+    error = st.session_state.pop("language_error", None)
+    if error:
+        st.warning(error)

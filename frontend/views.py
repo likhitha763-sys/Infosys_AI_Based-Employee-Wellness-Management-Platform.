@@ -8,6 +8,7 @@ import streamlit as st
 
 import api_client
 import validation
+import localization
 
 DISCLAIMER = (
     "MoodMentor gives a basic, automatic reading of the tone of written text. "
@@ -56,22 +57,32 @@ def centered_column():
 
 
 def render_sidebar(logged_in):
-    """Navigation buttons, the disclaimer, and the backend status."""
+    """Navigation buttons, language choice, the disclaimer, and the backend status."""
     with st.sidebar:
         st.header("MoodMentor")
+        localization.render_language_selector()
 
         if logged_in:
             user = st.session_state.get("user", {})
             st.text(f"Signed in as {user.get('full_name', '')}")
-            st.button("Dashboard", key="side_home", on_click=go_to, args=("home",))
-            st.button("Log out", key="side_logout", on_click=log_out)
+            st.button(
+                localization.t("nav_dashboard"), key="side_home",
+                on_click=go_to, args=("home",),
+            )
+            st.button(localization.t("btn_logout"), key="side_logout", on_click=log_out)
         else:
             st.button("Home", key="side_landing", on_click=go_to, args=("landing",))
-            st.button("Log in", key="side_login", on_click=go_to, args=("login",))
-            st.button("Register", key="side_register", on_click=go_to, args=("register",))
+            st.button(
+                localization.t("btn_login"), key="side_login",
+                on_click=go_to, args=("login",),
+            )
+            st.button(
+                localization.t("btn_register"), key="side_register",
+                on_click=go_to, args=("register",),
+            )
 
         st.divider()
-        st.caption(DISCLAIMER)
+        st.caption(localization.t("disclaimer"))
         st.divider()
         if not api_client.backend_is_online():
             st.warning("MoodMentor cannot reach its service right now. Please try again in a moment.")
@@ -221,15 +232,15 @@ def render_login():
             st.error(error)
             return
 
-
-            log_in(data["access_token"], data["user"])
-            st.rerun()
-            
         with st.spinner("Logging in..."):
             data, api_error = api_client.login_user(email.strip(), password)
         if api_error:
             st.error(api_error)
             return
+
+        log_in(data["access_token"], data["user"])
+        localization.use_saved_language(data["access_token"])
+        st.rerun()
 
         
 

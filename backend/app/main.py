@@ -73,7 +73,14 @@ from .i18n import (
     get_translations,
     is_supported,
 )
-from .screen_time import delete_usage, get_today, record_heartbeat, set_consent
+from .screen_time import (
+    InvalidMonthError,
+    delete_usage,
+    get_month,
+    get_today,
+    record_heartbeat,
+    set_consent,
+)
 from .safety import check_urgent
 from .goals import (
     GoalLimitError,
@@ -629,6 +636,24 @@ def read_screen_time_today(
             status_code=500, detail="Your screen time could not be loaded. Please try again."
         )
 
+@app.get("/api/screen-time/month", tags=["Screen time"])
+def read_screen_time_month(
+    year: int | None = Query(None, ge=2020, le=2100),
+    month: int | None = Query(None, ge=1, le=12),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Monthly screen-time analytics (current month if year and month are left out)."""
+    try:
+        return get_month(db, current_user, year, month)
+    except InvalidMonthError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        logger.exception("Could not build the monthly screen time")
+        raise HTTPException(
+            status_code=500,
+            detail="Your monthly screen time could not be loaded. Please try again.",
+        )
 
 @app.delete("/api/screen-time", tags=["Screen time"])
 def remove_screen_time(
