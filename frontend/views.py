@@ -70,6 +70,10 @@ def render_sidebar(logged_in):
                 on_click=go_to, args=("home",),
             )
             st.button(localization.t("btn_logout"), key="side_logout", on_click=log_out)
+            st.button(
+                localization.t("nav_screen_time"), key="side_screen_time",
+                on_click=go_to, args=("screen_time",),
+            )
         else:
             st.button("Home", key="side_landing", on_click=go_to, args=("landing",))
             st.button(
@@ -80,6 +84,7 @@ def render_sidebar(logged_in):
                 localization.t("btn_register"), key="side_register",
                 on_click=go_to, args=("register",),
             )
+        
 
         st.divider()
         st.caption(localization.t("disclaimer"))

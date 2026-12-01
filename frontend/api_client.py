@@ -23,6 +23,11 @@ RESOURCES_URL = f"{API_BASE_URL}/api/resources"
 LANGUAGES_URL = f"{API_BASE_URL}/api/languages"
 TRANSLATIONS_URL = f"{API_BASE_URL}/api/translations"
 LANGUAGE_SETTING_URL = f"{API_BASE_URL}/api/settings/language"
+SCREEN_TIME_URL = f"{API_BASE_URL}/api/screen-time"
+SCREEN_TIME_SETTINGS_URL = f"{SCREEN_TIME_URL}/settings"
+SCREEN_TIME_HEARTBEAT_URL = f"{SCREEN_TIME_URL}/heartbeat"
+SCREEN_TIME_TODAY_URL = f"{SCREEN_TIME_URL}/today"
+SCREEN_TIME_MONTH_URL = f"{SCREEN_TIME_URL}/month"
 
 
 REQUEST_TIMEOUT = 30  # seconds
@@ -216,3 +221,42 @@ def get_user_language(token):
 def set_user_language(token, code):
     """Save the logged-in user's language. Returns ({language, name}, error)."""
     return send_request("PATCH", LANGUAGE_SETTING_URL, token=token, payload={"language": code})
+
+# ---------------------------------------------------------------------------
+# Screen time
+# ---------------------------------------------------------------------------
+
+
+def get_screen_time_settings(token):
+    """Is tracking switched on? Returns ({enabled, consent_at}, error)."""
+    return send_request("GET", SCREEN_TIME_SETTINGS_URL, token=token)
+
+
+def set_screen_time_enabled(token, enabled):
+    """Opt in or out. Returns ({enabled, consent_at}, error)."""
+    return send_request(
+        "PATCH", SCREEN_TIME_SETTINGS_URL, token=token, payload={"enabled": bool(enabled)}
+    )
+
+
+def send_heartbeat(token, activity):
+    """Tell the backend the user is active. Returns ({tracking, ...}, error)."""
+    return send_request(
+        "POST", SCREEN_TIME_HEARTBEAT_URL, token=token, payload={"activity": activity}, timeout=10
+    )
+
+
+def get_screen_time_today(token):
+    """Today's usage. Returns (data, error)."""
+    return send_request("GET", SCREEN_TIME_TODAY_URL, token=token)
+
+
+def get_screen_time_month(token, year=None, month=None):
+    """One month of usage (the current month if year and month are left out)."""
+    params = {"year": year, "month": month} if year and month else None
+    return send_request("GET", SCREEN_TIME_MONTH_URL, token=token, params=params)
+
+
+def delete_screen_time(token):
+    """Delete all of the user's screen-time records. Returns ({deleted}, error)."""
+    return send_request("DELETE", SCREEN_TIME_URL, token=token)

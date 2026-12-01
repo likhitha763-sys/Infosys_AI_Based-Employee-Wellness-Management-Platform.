@@ -201,3 +201,109 @@ def build_sentiment_bar(sentiment_counts):
         yaxis=dict(title="Entries", rangemode="tozero", tickformat="d"),
     )
     return chart_layout(figure, 380)
+
+# ---------------------------------------------------------------------------
+# Screen time (minutes in MoodMentor)
+# ---------------------------------------------------------------------------
+
+
+def _minutes(seconds):
+    return round(seconds / 60, 1)
+
+
+def _short_date(value):
+    try:
+        return datetime.fromisoformat(str(value)).strftime("%d %b")
+    except ValueError:
+        return str(value)
+
+
+def _has_usage(days):
+    return bool(days) and any(day["seconds"] > 0 for day in days)
+
+
+def build_screen_time_daily_bar(days):
+    """Bar chart: minutes on each day of the month."""
+    if not _has_usage(days):
+        return None
+    figure = go.Figure(
+        go.Bar(
+            x=[day["date"] for day in days],
+            y=[_minutes(day["seconds"]) for day in days],
+            marker_color=LINE_COLOR,
+            hovertemplate="%{x|%d %b %Y}<br>%{y} min<extra></extra>",
+        )
+    )
+    figure.update_layout(
+        showlegend=False,
+        xaxis=dict(title="Day", tickformat="%d %b"),
+        yaxis=dict(title="Minutes", rangemode="tozero"),
+    )
+    return chart_layout(figure, 360)
+
+
+def build_screen_time_line(days, average_seconds=0):
+    """Line chart: the day-by-day trend, with the average on days of use."""
+    if not _has_usage(days):
+        return None
+    figure = go.Figure(
+        go.Scatter(
+            x=[day["date"] for day in days],
+            y=[_minutes(day["seconds"]) for day in days],
+            mode="lines+markers",
+            line=dict(color=LINE_COLOR, width=2),
+            marker=dict(size=7),
+            hovertemplate="%{x|%d %b %Y}<br>%{y} min<extra></extra>",
+        )
+    )
+    if average_seconds > 0:
+        figure.add_hline(
+            y=_minutes(average_seconds), line_dash="dash", line_color="#888888",
+            annotation_text="Average on days used", annotation_position="top left",
+        )
+    figure.update_layout(
+        showlegend=False,
+        xaxis=dict(title="Day", tickformat="%d %b"),
+        yaxis=dict(title="Minutes", rangemode="tozero"),
+    )
+    return chart_layout(figure, 360)
+
+
+def build_screen_time_weekly_bar(weeks):
+    """Bar chart: minutes per week (weeks start on Monday)."""
+    if not weeks or not any(week["seconds"] > 0 for week in weeks):
+        return None
+    figure = go.Figure(
+        go.Bar(
+            x=[f"Week of {_short_date(week['week_start'])}" for week in weeks],
+            y=[_minutes(week["seconds"]) for week in weeks],
+            customdata=[week["days_with_data"] for week in weeks],
+            marker_color=PALETTE[2],
+            hovertemplate="%{x}<br>%{y} min<br>%{customdata} day(s) with usage<extra></extra>",
+        )
+    )
+    figure.update_layout(showlegend=False, yaxis=dict(title="Minutes", rangemode="tozero"))
+    return chart_layout(figure, 340)
+
+
+def build_screen_time_activity_bar(activities, labels=None):
+    """Horizontal bars: minutes per activity. `activities` is {name: seconds}."""
+    shown = sorted(((n, s) for n, s in (activities or {}).items() if s > 0), key=lambda p: -p[1])
+    if not shown:
+        return None
+    labels = labels or {}
+    figure = go.Figure(
+        go.Bar(
+            x=[_minutes(seconds) for _, seconds in shown],
+            y=[labels.get(name, name) for name, _ in shown],
+            orientation="h",
+            marker_color=[PALETTE[i % len(PALETTE)] for i in range(len(shown))],
+            hovertemplate="%{y}<br>%{x} min<extra></extra>",
+        )
+    )
+    figure.update_layout(
+        showlegend=False,
+        xaxis=dict(title="Minutes", rangemode="tozero"),
+        yaxis=dict(autorange="reversed"),
+    )
+    return chart_layout(figure, max(220, 55 * len(shown) + 100))
