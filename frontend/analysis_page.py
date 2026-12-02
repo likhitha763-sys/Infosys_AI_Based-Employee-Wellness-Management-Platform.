@@ -19,6 +19,10 @@ import model_performance_page
 import dashboard_page
 import views
 
+import localization
+import screen_time_page
+import screen_time_tracker
+
 MAX_TEXT_LENGTH = 10_000  # characters per entry (must match the backend)
 MAX_FILE_SIZE_MB = 2
 HISTORY_PAGE_SIZE = 10
@@ -31,8 +35,34 @@ MENU_PAGES = [
     "Wellness Goals",
     "Wellness Resources",
     "My History",
+    "Screen Time",
     "Privacy & Data",
 ]
+
+# The English name is the page's internal key (it decides which page opens).
+# The key on the right looks up its translated label.
+MENU_KEYS = {
+    "Dashboard": "menu_dashboard",
+    "Wellness Check-in": "menu_checkin",
+    "Model Performance": "menu_model_performance",
+    "Wellness Goals": "menu_goals",
+    "Wellness Resources": "menu_resources",
+    "My History": "menu_history",
+    "Screen Time": "menu_screen_time",
+    "Privacy & Data": "menu_privacy",
+}
+
+# Which part of the app the screen-time tracker credits for each page.
+ACTIVITY_BY_MENU = {
+    "Dashboard": "dashboard",
+    "Wellness Check-in": "journal",
+    "Wellness Goals": "goals",
+}
+
+
+def menu_label(page):
+    """The menu entry as the user should read it, in their language."""
+    return localization.tr(MENU_KEYS.get(page, ""), page)
 
 SAFETY_MESSAGE = (
     "**This text may describe thoughts of harming yourself.** MoodMentor is a "
@@ -758,7 +788,7 @@ def render_privacy_section():
 
 def render_checkin():
     """Page: type text or upload a file to analyse."""
-    st.title("Wellness Check-in")
+    st.title(menu_label("Wellness Check-in"))
     st.write("Describe how you feel, or upload entries from a TXT or CSV file.")
     text_tab, txt_tab, csv_tab = st.tabs(["Type text", "Upload TXT", "Upload CSV"])
     with text_tab:
@@ -813,7 +843,7 @@ def render_emotion_analytics():
 
 def render_goals_section():
     """Page: set wellness goals, tick them off, and delete them."""
-    st.title("Wellness Goals")
+    st.title(menu_label("Wellness Goals"))
     st.write("Set small, specific goals for your well-being and tick them off as you go.")
 
     with st.form("goal_form", clear_on_submit=True):
@@ -883,7 +913,7 @@ def render_goals_section():
 
 def render_resources_section():
     """Page: self-care guides and help contacts (fixed content from the backend)."""
-    st.title("Wellness Resources")
+    st.title(menu_label("Wellness Resources"))
     data, error = api_client.get_resources(get_token())
     if error:
         st.error(error)
@@ -909,12 +939,25 @@ def render_resources_section():
 def render_dashboard():
     """The page shown to logged-in users: a sidebar menu picks the section."""
     user = st.session_state.get("user", {})
-    choice = st.sidebar.radio("Menu", MENU_PAGES, key="menu_page")
+
+    # The radio's own label stays fixed and hidden: a label that changes with the
+    # language could make Streamlit treat it as a new widget and reset the choice.
+    st.sidebar.caption(localization.tr("menu_label", "Menu"))
+    choice = st.sidebar.radio(
+        "Menu",
+        MENU_PAGES,
+        key="menu_page",
+        format_func=menu_label,
+        label_visibility="collapsed",
+    )
+    screen_time_tracker.set_activity(ACTIVITY_BY_MENU.get(choice, "other"))
 
     render_consent()
 
     if choice == "Dashboard":
-        st.title(f"Welcome, {user.get('full_name', '')}")
+        st.title(
+            localization.trf("welcome_user", "Welcome, {name}", name=user.get("full_name", ""))
+        )
         dashboard_page.render_mood_dashboard()
     elif choice == "Wellness Check-in":
         render_checkin()
@@ -925,8 +968,10 @@ def render_dashboard():
     elif choice == "Wellness Resources":
         render_resources_section()
     elif choice == "My History":
-        st.title("My History")
+        st.title(menu_label("My History"))
         render_history_section()
+    elif choice == "Screen Time":
+        screen_time_page.render_screen_time()
     else:
-        st.title("Privacy & Data")
+        st.title(menu_label("Privacy & Data"))
         render_privacy_section()

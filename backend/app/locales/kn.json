@@ -14,5 +14,15 @@
   "language_label": "ಭಾಷೆ",
   "language_saved": "ಭಾಷೆಯನ್ನು ನವೀಕರಿಸಲಾಗಿದೆ.",
   "disclaimer": "MoodMentor ಬೆಂಬಲದ ಸಲಹೆಗಳನ್ನು ನೀಡುತ್ತದೆ. ಇದು ಯಾವುದೇ ಮಾನಸಿಕ ಆರೋಗ್ಯ ಸ್ಥಿತಿಯನ್ನು ಪತ್ತೆಹಚ್ಚುವುದಿಲ್ಲ.",
-  "today_screen_time": "ಇಂದಿನ ಸ್ಕ್ರೀನ್ ಸಮಯ"
+  "today_screen_time": "ಇಂದಿನ ಸ್ಕ್ರೀನ್ ಸಮಯ",
+  "menu_label": "ಮೆನು",
+  "menu_dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+  "menu_checkin": "ವೆಲ್‌ನೆಸ್ ಚೆಕ್-ಇನ್",
+  "menu_model_performance": "ಮಾದರಿ ಕಾರ್ಯಕ್ಷಮತೆ",
+  "menu_goals": "ವೆಲ್‌ನೆಸ್ ಗುರಿಗಳು",
+  "menu_resources": "ವೆಲ್‌ನೆಸ್ ಸಂಪನ್ಮೂಲಗಳು",
+  "menu_history": "ನನ್ನ ಇತಿಹಾಸ",
+  "menu_screen_time": "ಸ್ಕ್ರೀನ್ ಸಮಯ",
+  "menu_privacy": "ಗೌಪ್ಯತೆ ಮತ್ತು ಡೇಟಾ",
+  "welcome_user": "ಸ್ವಾಗತ, {name}"
 }

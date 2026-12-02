@@ -14,5 +14,15 @@
   "language_label": "Language",
   "language_saved": "Language updated.",
   "disclaimer": "MoodMentor offers supportive suggestions. It does not diagnose any mental health condition.",
-  "today_screen_time": "Today's screen time"
+  "today_screen_time": "Today's screen time",
+  "menu_label": "Menu",
+  "menu_dashboard": "Dashboard",
+  "menu_checkin": "Wellness Check-in",
+  "menu_model_performance": "Model Performance",
+  "menu_goals": "Wellness Goals",
+  "menu_resources": "Wellness Resources",
+  "menu_history": "My History",
+  "menu_screen_time": "Screen Time",
+  "menu_privacy": "Privacy & Data",
+  "welcome_user": "Welcome, {name}"
 }

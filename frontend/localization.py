@@ -91,12 +91,14 @@ def render_language_selector():
     if st.session_state.get("language_select") not in codes:
         st.session_state["language_select"] = current
 
+    st.caption(t("language_label"))
     st.selectbox(
-        t("language_label"),
+        "Language",
         codes,
         format_func=lambda code: options[code],
         key="language_select",
         on_change=_on_language_change,
+        label_visibility="collapsed",
     )
     error = st.session_state.pop("language_error", None)
     if error:

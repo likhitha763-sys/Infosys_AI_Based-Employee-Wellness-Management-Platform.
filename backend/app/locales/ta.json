@@ -14,5 +14,15 @@
   "language_label": "மொழி",
   "language_saved": "மொழி புதுப்பிக்கப்பட்டது.",
   "disclaimer": "MoodMentor ஆதரவான பரிந்துரைகளை வழங்குகிறது. இது எந்த மனநல நிலையையும் கண்டறியாது.",
-  "today_screen_time": "இன்றைய திரை நேரம்"
+  "today_screen_time": "இன்றைய திரை நேரம்",
+  "menu_label": "மெனு",
+  "menu_dashboard": "டாஷ்போர்டு",
+  "menu_checkin": "நல்வாழ்வு செக்-இன்",
+  "menu_model_performance": "மாடல் செயல்திறன்",
+  "menu_goals": "நல்வாழ்வு இலக்குகள்",
+  "menu_resources": "நல்வாழ்வு வளங்கள்",
+  "menu_history": "என் வரலாறு",
+  "menu_screen_time": "திரை நேரம்",
+  "menu_privacy": "தனியுரிமை & தரவு",
+  "welcome_user": "வரவேற்கிறோம், {name}"
 }

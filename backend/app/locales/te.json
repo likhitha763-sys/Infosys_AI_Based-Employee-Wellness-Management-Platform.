@@ -14,5 +14,15 @@
   "language_label": "భాష",
   "language_saved": "భాష నవీకరించబడింది.",
   "disclaimer": "MoodMentor సహాయక సూచనలను అందిస్తుంది. ఇది ఏ మానసిక ఆరోగ్య పరిస్థితినీ నిర్ధారించదు.",
-  "today_screen_time": "ఈ రోజు స్క్రీన్ టైమ్"
+  "today_screen_time": "ఈ రోజు స్క్రీన్ టైమ్",
+  "menu_label": "మెనూ",
+  "menu_dashboard": "డాష్‌బోర్డ్",
+  "menu_checkin": "వెల్‌నెస్ చెక్-ఇన్",
+  "menu_model_performance": "మోడల్ పనితీరు",
+  "menu_goals": "వెల్‌నెస్ లక్ష్యాలు",
+  "menu_resources": "వెల్‌నెస్ వనరులు",
+  "menu_history": "నా చరిత్ర",
+  "menu_screen_time": "స్క్రీన్ టైమ్",
+  "menu_privacy": "గోప్యత & డేటా",
+  "welcome_user": "స్వాగతం, {name}"
 }

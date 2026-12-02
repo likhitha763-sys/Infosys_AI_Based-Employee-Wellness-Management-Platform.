@@ -14,5 +14,15 @@
   "language_label": "भाषा",
   "language_saved": "भाषा अद्यतनित केली.",
   "disclaimer": "MoodMentor सहाय्यक सूचना देते. ते कोणत्याही मानसिक आरोग्य स्थितीचे निदान करत नाही.",
-  "today_screen_time": "आजचा स्क्रीन टाइम"
+  "today_screen_time": "आजचा स्क्रीन टाइम",
+  "menu_label": "मेनू",
+  "menu_dashboard": "डॅशबोर्ड",
+  "menu_checkin": "वेलनेस चेक-इन",
+  "menu_model_performance": "मॉडेल कामगिरी",
+  "menu_goals": "वेलनेस उद्दिष्टे",
+  "menu_resources": "वेलनेस संसाधने",
+  "menu_history": "माझा इतिहास",
+  "menu_screen_time": "स्क्रीन टाइम",
+  "menu_privacy": "गोपनीयता आणि डेटा",
+  "welcome_user": "स्वागत आहे, {name}"
 }
