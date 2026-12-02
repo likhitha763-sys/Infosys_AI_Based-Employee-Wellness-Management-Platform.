@@ -101,3 +101,23 @@ def render_language_selector():
     error = st.session_state.pop("language_error", None)
     if error:
         st.warning(error)
+        
+def tr(key, default):
+    """Text for a key in the current language.
+
+    If the key is missing there, English is used, then `default` (the English
+    text written right in the page). So a page never shows a raw key.
+    """
+    texts = _texts_for(current_language())
+    if key in texts:
+        return texts[key]
+    return _texts_for(DEFAULT_LANGUAGE).get(key, default)
+
+
+def trf(key, default, **values):
+    """Like tr(), but fills in {placeholders}, e.g. trf("hello", "Hi {name}", name="Asha")."""
+    template = tr(key, default)
+    try:
+        return template.format(**values)
+    except (KeyError, IndexError, ValueError):
+        return default.format(**values)  # a broken translation falls back to English
