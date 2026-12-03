@@ -389,15 +389,3 @@ def warm_up():
         logger.error("Emotion model could not be loaded: %s", exc)
     except Exception:
         logger.exception("Unexpected error while loading the emotion model")
-
-def warm_up():
-    """Load the model ahead of the first request. Never raises an error."""
-    if not is_enabled():
-        return
-    try:
-        _get_model()
-        logger.info("Emotion model is ready.")
-    except EmotionModelError as exc:
-        logger.error("Emotion model could not be loaded: %s", exc)
-    except Exception:
-        logger.exception("Unexpected error while loading the emotion model")
