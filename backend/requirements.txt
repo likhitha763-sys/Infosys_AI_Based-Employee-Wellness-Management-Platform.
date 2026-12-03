@@ -13,3 +13,4 @@ httpx
 torch
 transformers
 tzdata
+sentencepiece

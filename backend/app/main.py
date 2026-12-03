@@ -82,6 +82,13 @@ from .screen_time import (
     set_consent,
 )
 from .safety import check_urgent
+from .translation import (
+    TranslationError,
+    TranslationUnavailableError,
+    UnsupportedTextError,
+    detect_language,
+    prepare_text,
+)
 from .goals import (
     GoalLimitError,
     GoalNotFoundError,
@@ -169,6 +176,28 @@ def run_analysis(function, *arguments):
         raise HTTPException(
             status_code=500,
             detail="Something went wrong while analyzing the text. Please try again.",
+        )
+
+def run_translation(text, preferred_language):
+    """Translate non-English text and turn its errors into HTTP errors."""
+    try:
+        return prepare_text(text, preferred_language)
+    except UnsupportedTextError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except TranslationUnavailableError as exc:
+        logger.error("Translation unavailable: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc))
+    except TranslationError as exc:
+        logger.error("Translation failed: %s", exc)
+        raise HTTPException(
+            status_code=500,
+            detail="The text could not be translated. Please try again.",
+        )
+    except Exception:
+        logger.exception("Unexpected error while translating text")
+        raise HTTPException(
+            status_code=500,
+            detail="Something went wrong while translating the text. Please try again.",
         )
 
 
@@ -363,13 +392,24 @@ def analyze(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Analyze one text. The result is saved to the user's history unless save=false."""
-    result = run_analysis(analyze_text, request.text)
+    """Analyze one text. Hindi, Marathi, Telugu, Tamil, Malayalam and Kannada text is
+    translated to English first. The result is saved unless save=false."""
+    original_text = request.text
+    prepared = run_translation(original_text, current_user.preferred_language)
+
+    result = run_analysis(analyze_text, prepared.english_text)
     [result] = attach_emotions([result])
+
+    # The models read the English text; the user's own words are what is stored and shown.
+    result["original_text"] = original_text
+    result["source_language"] = prepared.source_language
+    result["translated_text"] = prepared.english_text if prepared.translated else None
+    result["translation_truncated"] = prepared.truncated
+
     if save:
         save_or_fail(db, current_user, [result])
     result["emotion_engine"] = last_engine() if result.get("predicted_emotion") else None
-    result["safety_alert"] = check_urgent(result["original_text"])
+    result["safety_alert"] = check_urgent(original_text) or check_urgent(prepared.english_text)
     return result
 
 
@@ -383,6 +423,15 @@ def analyze_multiple(
     db: Session = Depends(get_db),
 ):
     """Analyze several texts. Results are saved unless save=false."""
+    for position, text in enumerate(request.texts, start=1):
+        if detect_language(text, current_user.preferred_language) != "en":
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Entry {position} is not in English. Uploads support English text "
+                    "only for now. Please analyze other languages one entry at a time."
+                ),
+            )
     results = run_analysis(analyze_batch, request.texts)
     results = attach_emotions(results)
     if save:

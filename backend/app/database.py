@@ -31,6 +31,8 @@ LATER_COLUMNS = {
     "analyses": {
         "predicted_emotion": "VARCHAR(30)",
         "emotion_confidence": "FLOAT",
+        "source_language": "VARCHAR(5)",
+        "translated_text": "TEXT",
     },
     "users": {
         "preferred_language": "VARCHAR(5) DEFAULT 'en'",

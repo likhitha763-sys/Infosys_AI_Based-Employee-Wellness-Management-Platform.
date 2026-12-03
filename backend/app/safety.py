@@ -24,8 +24,22 @@ _PHRASES = [
 _PATTERN = re.compile("|".join(f"(?:{p})" for p in _PHRASES), re.IGNORECASE)
 
 
+# The word for "suicide" (word stem) in Hindi/Marathi, Telugu, Tamil, Malayalam, Kannada.
+# Plain substring matching is used because word boundaries do not work for these scripts.
+_INDIC_KEYWORDS = (
+    "आत्महत्य",
+    "ఆత్మహత్య",
+    "தற்கொலை",
+    "ആത്മഹത്യ",
+    "ಆತ್ಮಹತ್ಯ",
+)
+
+
 def check_urgent(text):
     """True if the text contains wording that may signal an urgent risk."""
     if not isinstance(text, str):
         return False
-    return bool(_PATTERN.search(text.replace("\u2019", "'")))
+    text = text.replace("\u2019", "'")
+    if any(word in text for word in _INDIC_KEYWORDS):
+        return True
+    return bool(_PATTERN.search(text))

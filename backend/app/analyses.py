@@ -20,8 +20,7 @@ REQUIRED_FIELDS = (
 )
 
 # Fields that may be missing (emotion detection is optional).
-OPTIONAL_FIELDS = ("predicted_emotion", "emotion_confidence")
-
+OPTIONAL_FIELDS = ("predicted_emotion", "emotion_confidence", "source_language", "translated_text")
 
 def save_analyses(db: Session, user_id, results):
     """Save several analysis results for a user in one transaction."""

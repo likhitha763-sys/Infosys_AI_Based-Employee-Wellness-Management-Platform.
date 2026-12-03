@@ -81,6 +81,9 @@ class AnalyzeResponse(BaseModel):
     emotion_note: str | None = None
     emotion_engine: str | None = None  # "finetuned" or "pretrained"
     safety_alert: bool = False  # True when the text may signal an urgent risk
+    source_language: str | None = None  # language the user wrote in: en, hi, mr, te, ta, ml, kn
+    translated_text: str | None = None  # English version that was analyzed (non-English entries only)
+    translation_truncated: bool = False  # True if only the first part of a long entry was translated
 
 
 class BatchAnalyzeResponse(BaseModel):

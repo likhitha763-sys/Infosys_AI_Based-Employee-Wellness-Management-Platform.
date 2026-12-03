@@ -61,6 +61,9 @@ class Analysis(Base):
     # when emotion detection was off or unavailable).
     predicted_emotion: Mapped[str | None] = mapped_column(String(30), nullable=True)
     emotion_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Milestone 3: the language the user wrote in, and the English version that was analyzed
+    source_language: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    translated_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     user: Mapped["User"] = relationship(back_populates="analyses")
