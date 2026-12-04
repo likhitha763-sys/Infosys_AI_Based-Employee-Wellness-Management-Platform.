@@ -15,6 +15,7 @@ import pandas as pd
 import streamlit as st
 
 import api_client
+import charts
 import model_performance_page
 import dashboard_page
 import views
@@ -74,6 +75,22 @@ SAFETY_MESSAGE = (
     "trust how you feel can help too. You do not have to go through this alone."
 )
 
+def screen(key, default, **values):
+    """Text in the user's language. Falls back to the English default."""
+    return localization.trf(key, default, **values)
+
+
+def safety_message():
+    """The urgent-help message in the user's language."""
+    return screen("ci_safety_message", SAFETY_MESSAGE)
+
+
+def active_labels():
+    """Emotion names and chart words in the user's language (None for English, so English is unchanged)."""
+    if localization.current_language() == "en":
+        return None
+    return dashboard_page.chart_labels()
+
 # Column names that usually hold the text in a CSV file.
 TEXT_COLUMN_HINTS = {
     "text", "entry", "message", "content", "journal", "comment",
@@ -125,6 +142,13 @@ def validate_text(text):
         return f"Text is too long. Please keep it under {MAX_TEXT_LENGTH:,} characters."
     return None
 
+def localized_error(message):
+    """Translate the fixed error messages returned by validate_text."""
+    if message == "Please enter some text before analyzing.":
+        return screen("ci_err_empty", message)
+    if message == f"Text is too long. Please keep it under {MAX_TEXT_LENGTH:,} characters.":
+        return screen("ci_err_too_long", message, limit=f"{MAX_TEXT_LENGTH:,}")
+    return message
 
 # ---------------------------------------------------------------------------
 # Reading uploaded files (read as text only, never executed)
@@ -282,11 +306,12 @@ def build_report(result):
 # ---------------------------------------------------------------------------
 
 
-def emotion_text(result):
+def emotion_text(result, labels=None):
     """The emoji and name of the detected emotion, or 'Not analyzed'."""
     name = result.get("emotion_name")
     if not name:
-        return "Not analyzed"
+        return charts.label_text(labels, "ch_not_analyzed", "Not analyzed")
+    name = charts.translate_emotion_name(name, labels)
     return f"{result.get('emotion_emoji') or ''} {name}".strip()
 
 
@@ -427,38 +452,55 @@ LANGUAGE_NAMES = {
 
 def render_translation_notice(result, key_prefix):
     """When the entry was translated, say so and show the English version."""
-    language = LANGUAGE_NAMES.get(result.get("source_language"), "another language")
+    code = result.get("source_language")
+    if localization.current_language() == "en":
+        language = LANGUAGE_NAMES.get(code, "another language")
+    else:
+        language = localization.language_options().get(code) or LANGUAGE_NAMES.get(code, "?")
     st.info(
-        f"Your entry is written in {language}. MoodMentor translated it to English "
-        "to read the emotion. Translation can change the meaning, so please check "
-        "that the English version below matches what you meant. If it does not, "
-        "treat the emotion result as unreliable."
+        screen(
+            "ci_tr_notice",
+            "Your entry is written in {language}. MoodMentor translated it to English "
+            "to read the emotion. Translation can change the meaning, so please check "
+            "that the English version below matches what you meant. If it does not, "
+            "treat the emotion result as unreliable.",
+            language=language,
+        )
     )
     st.text_area(
-        "English translation (this is what was analyzed)",
+        screen("ci_tr_label", "English translation (this is what was analyzed)"),
         value=result["translated_text"],
         height=120,
         disabled=True,
         key=f"{key_prefix}_translation",
     )
     if result.get("translation_truncated"):
-        st.warning("Your entry was long, so only the first part was translated and analyzed.")        
+        st.warning(
+            screen(
+                "ci_tr_truncated",
+                "Your entry was long, so only the first part was translated and analyzed.",
+            )
+        )      
 
 
 def render_result(result, key_prefix="single"):
     """Show the sentiment report for one analyzed text."""
+    labels = active_labels()
     if result.get("safety_alert"):
-        st.error(SAFETY_MESSAGE)
+        st.error(safety_message())
     if result.get("translated_text"):
         render_translation_notice(result, key_prefix)
-    st.subheader("Sentiment report")
-    
+    st.subheader(screen("ci_rep_title", "Sentiment report"))
+
     columns = st.columns(5)
-    columns[0].metric("Sentiment", result["sentiment"])
-    columns[1].metric("Compound", f"{result['compound_score']:.4f}")
-    columns[2].metric("Positive", f"{result['positive_score']:.3f}")
-    columns[3].metric("Neutral", f"{result['neutral_score']:.3f}")
-    columns[4].metric("Negative", f"{result['negative_score']:.3f}")
+    columns[0].metric(
+        screen("ch_sentiment", "Sentiment"),
+        charts.translate_sentiment(result["sentiment"], labels),
+    )
+    columns[1].metric(screen("dash_col_compound", "Compound"), f"{result['compound_score']:.4f}")
+    columns[2].metric(screen("sent_positive", "Positive"), f"{result['positive_score']:.3f}")
+    columns[3].metric(screen("sent_neutral", "Neutral"), f"{result['neutral_score']:.3f}")
+    columns[4].metric(screen("sent_negative", "Negative"), f"{result['negative_score']:.3f}")
 
     for line in build_report(result):
         st.write(line)
@@ -469,15 +511,15 @@ def render_result(result, key_prefix="single"):
         "show the share of the text in each category and add up to about 1."
     )
 
-    st.markdown("#### Detected emotion")
+    st.markdown("#### " + screen("ci_emotion_title", "Detected emotion"))
     st.caption(
         "The emotion comes from a separate model and is different from the sentiment "
         "above. It works best on English text."
     )
     emotion_columns = st.columns(3)
-    emotion_columns[0].metric("Emotion", emotion_text(result))
+    emotion_columns[0].metric(screen("ch_emotion", "Emotion"), emotion_text(result, labels))
     emotion_columns[1].metric(
-        "Model confidence",
+        screen("ci_m_confidence", "Model confidence"),
         confidence_text(result),
         help="How strongly the model favors this emotion. It is not a guarantee that the emotion is correct.",
     )
@@ -489,21 +531,20 @@ def render_result(result, key_prefix="single"):
 
     left, right = st.columns(2)
     left.text_area(
-        "Original text",
+        screen("ci_original_label", "Original text"),
         value=result["original_text"],
         height=150,
         disabled=True,
         key=f"{key_prefix}_original",
     )
     right.text_area(
-        "Processed text (used for display only)",
+        screen("ci_processed_label", "Processed text (used for display only)"),
         value=result["processed_text"],
         height=150,
         disabled=True,
         key=f"{key_prefix}_processed",
     )
-    st.caption(views.DISCLAIMER)
-
+    st.caption(screen("disclaimer", views.DISCLAIMER))
 
 def render_results_table(results, key_prefix):
     """Show a table and summary for several entries, or one full report."""
@@ -525,7 +566,7 @@ def render_results_table(results, key_prefix):
     columns[3].metric("Average compound", f"{average:.3f}")
 
     if any(result.get("safety_alert") for result in results):
-        st.error(SAFETY_MESSAGE)
+        st.error(safety_message())
     st.dataframe(results_table(results), hide_index=True)
     st.caption(
         "The average compound score is a rough overview only. "
@@ -593,31 +634,43 @@ def run_file_analysis(state_key, signature, raw_entries):
 
 def render_text_section():
     """Tab 1: text box, Analyze button, and the resulting report."""
-    st.subheader("Enter your text")
+    st.subheader(screen("ci_enter_text", "Enter your text"))
+    st.write(screen("ci_text_label", "Type or paste a journal entry, message, or paragraph:"))
     text = st.text_area(
-        "Type or paste a journal entry, message, or paragraph:",
+        "Journal entry",
         height=200,
         max_chars=MAX_TEXT_LENGTH,
-        placeholder="For example: I am very happy today. Everything is going well!",
         key="text_input",
+        label_visibility="collapsed",
     )
     st.caption(
-        "You can write in English, Hindi, Marathi, Telugu, Tamil, Malayalam or Kannada. "
-        "Text in an Indian language is translated to English first, on the MoodMentor "
-        "server, not by an outside service."
+        screen("ci_text_example", "For example: I am very happy today. Everything is going well!")
+    )
+    st.caption(
+        screen(
+            "ci_langs_note",
+            "You can write in English, Hindi, Marathi, Telugu, Tamil, Malayalam or Kannada. "
+            "Text in an Indian language is translated to English first, on the MoodMentor "
+            "server, not by an outside service.",
+        )
     )
 
-    if st.button("Analyze Sentiment", type="primary", key="text_button"):
+    if st.button(screen("ci_btn_analyze", "Analyze Sentiment"), type="primary", key="text_button"):
         if not has_consent():
-            st.warning("Please tick the consent box at the top of the page before analysing text.")
+            st.warning(
+                screen(
+                    "ci_warn_consent",
+                    "Please tick the consent box at the top of the page before analysing text.",
+                )
+            )
             return
         error = validate_text(text)
         if error:
-            st.warning(error)
+            st.warning(localized_error(error))
             return
 
         save = saving_enabled()
-        with st.spinner("Analyzing..."):
+        with st.spinner(screen("ci_spinner", "Analyzing...")):
             result, api_error = api_client.analyze_text(get_token(), text, save=save)
 
         if api_error:
@@ -625,9 +678,16 @@ def render_text_section():
             return
 
         if save:
-            st.success("Analysis complete. The result was saved to your history.")
+            st.success(
+                screen("ci_done_saved", "Analysis complete. The result was saved to your history.")
+            )
         else:
-            st.success("Analysis complete. Nothing was saved, because saving is switched off.")
+            st.success(
+                screen(
+                    "ci_done_unsaved",
+                    "Analysis complete. Nothing was saved, because saving is switched off.",
+                )
+            )
         render_result(result, key_prefix=f"single_{abs(hash(result['original_text']))}")
 
 
@@ -825,8 +885,14 @@ def render_privacy_section():
 def render_checkin():
     """Page: type text or upload a file to analyse."""
     st.title(menu_label("Wellness Check-in"))
-    st.write("Describe how you feel, or upload entries from a TXT or CSV file.")
-    text_tab, txt_tab, csv_tab = st.tabs(["Type text", "Upload TXT", "Upload CSV"])
+    st.write(screen("ci_intro", "Describe how you feel, or upload entries from a TXT or CSV file."))
+    text_tab, txt_tab, csv_tab = st.tabs(
+        [
+            screen("ci_tab_text", "Type text"),
+            screen("ci_tab_txt", "Upload TXT"),
+            screen("ci_tab_csv", "Upload CSV"),
+        ]
+    )
     with text_tab:
         render_text_section()
     with txt_tab:
@@ -990,26 +1056,32 @@ def render_dashboard():
     )
     screen_time_tracker.set_activity(ACTIVITY_BY_MENU.get(choice, "other"))
 
-    render_consent()
-
-    if choice == "Dashboard":
-        st.title(
-            localization.trf("welcome_user", "Welcome, {name}", name=user.get("full_name", ""))
+def render_consent():
+    """The consent and saving choices, shown at the top of every page."""
+    with st.expander(
+        screen("ci_consent_title", "Consent and saving choices"), expanded=not has_consent()
+    ):
+        tick, words = st.columns([1, 20])
+        tick.checkbox("Consent", key="consent", label_visibility="collapsed")
+        words.write(
+            screen(
+                "ci_consent_agree",
+                "I understand that MoodMentor is not a diagnosis or clinical assessment, and "
+                "I agree to my text being analysed by the sentiment and emotion models.",
+            )
         )
-        dashboard_page.render_mood_dashboard()
-    elif choice == "Wellness Check-in":
-        render_checkin()
-    elif choice == "Model Performance":
-        model_performance_page.render_model_performance()
-    elif choice == "Wellness Goals":
-        render_goals_section()
-    elif choice == "Wellness Resources":
-        render_resources_section()
-    elif choice == "My History":
-        st.title(menu_label("My History"))
-        render_history_section()
-    elif choice == "Screen Time":
-        screen_time_page.render_screen_time()
-    else:
-        st.title(menu_label("Privacy & Data"))
-        render_privacy_section()
+        tick, words = st.columns([1, 20])
+        tick.checkbox("Save results", value=True, key="save_results", label_visibility="collapsed")
+        words.write(
+            screen(
+                "ci_consent_save",
+                "Save my results to my account history (untick to analyse without saving).",
+            )
+        )
+    if not has_consent():
+        st.info(
+            screen(
+                "ci_consent_info",
+                "Please tick the first box under 'Consent and saving choices' to start analysing text.",
+            )
+        )
