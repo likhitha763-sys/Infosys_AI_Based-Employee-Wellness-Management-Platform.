@@ -213,6 +213,47 @@ def render_emotion_cards(emotion_counts, labels=None):
                 st.markdown(f"### {item['emoji']}")
                 st.write(f"**{item['name'], labels}**")
                 st.caption(f"{item['count']} {one if item['count'] == 1 else many}")
+                
+def render_recommendation_stats(token):
+    """How many suggestions the user accepted or rejected."""
+    st.markdown("#### " + tr("rec_stats_title", "Your choices on suggestions"))
+    data, error = api_client.get_recommendation_stats(token)
+    if error:
+        st.caption(error)
+        return
+    if data["total"] == 0:
+        st.info(
+            tr(
+                "rec_stats_empty",
+                "You have not responded to any suggestions yet. Open an entry's suggestions "
+                "and choose “I'll try this” or “Not for me”.",
+            )
+        )
+        return
+
+    columns = st.columns(3)
+    columns[0].metric(tr("rec_stat_accepted", "Accepted"), data["accepted"])
+    columns[1].metric(tr("rec_stat_rejected", "Not for me"), data["rejected"])
+    columns[2].metric(tr("rec_stat_rate", "Accepted share"), f"{data['accepted_percent']}%")
+
+    names = {
+        "sadness": tr("rec_cat_sadness", "Feeling low"),
+        "anger": tr("rec_cat_anger", "Frustration"),
+        "fear": tr("rec_cat_fear", "Worry"),
+        "confusion": tr("rec_cat_confusion", "Confusion"),
+        "joy": tr("rec_cat_joy", "Positive feelings"),
+        "reflect": tr("rec_cat_reflect", "Reflection"),
+    }
+    table = pd.DataFrame(
+        {
+            tr("rec_stat_category", "Topic"): [
+                names.get(item["category"], item["category"]) for item in data["categories"]
+            ],
+            tr("rec_stat_accepted", "Accepted"): [item["accepted"] for item in data["categories"]],
+            tr("rec_stat_rejected", "Not for me"): [item["rejected"] for item in data["categories"]],
+        }
+    )
+    st.dataframe(table, hide_index=True)
 
 
 def render_mood_dashboard():
@@ -351,4 +392,5 @@ def render_mood_dashboard():
             "Open the My history tab to see every entry with its full report.",
         )
     )
+    render_recommendation_stats(token)
     st.caption(tr("disclaimer", views.DISCLAIMER))

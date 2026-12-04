@@ -84,6 +84,7 @@ class AnalyzeResponse(BaseModel):
     source_language: str | None = None  # language the user wrote in: en, hi, mr, te, ta, ml, kn
     translated_text: str | None = None  # English version that was analyzed (non-English entries only)
     translation_truncated: bool = False  # True if only the first part of a long entry was translated
+    analysis_id: int | None = None  # id of the saved entry (None when nothing was saved)
 
 
 class BatchAnalyzeResponse(BaseModel):
@@ -344,3 +345,66 @@ class ScreenTimeSettingsUpdate(BaseModel):
 
 class ScreenTimeHeartbeat(BaseModel):
     activity: Literal["dashboard", "journal", "recommendations", "goals", "other"] = "other"
+    
+class RecommendRequest(BaseModel):
+    """Emotion scores to base suggestions on, e.g. {"sadness": 0.82, "fear": 0.61}."""
+
+    scores: dict[str, float] = Field(..., max_length=40)
+
+    @field_validator("scores")
+    @classmethod
+    def scores_must_be_valid(cls, value):
+        for name, score in value.items():
+            if len(name) > 40:
+                raise ValueError("Emotion names must be short.")
+            if not 0 <= score <= 1:
+                raise ValueError("Scores must be between 0 and 1.")
+        return value
+
+    model_config = {
+        "json_schema_extra": {"examples": [{"scores": {"sadness": 0.9, "fear": 0.6}}]}
+    }
+
+
+class RecommendationItem(BaseModel):
+    id: str
+    category: str
+    emotion: str
+    confidence: float = Field(..., ge=0, le=1)
+    text: str
+
+
+class RecommendResponse(BaseModel):
+    recommendations: list[RecommendationItem]
+    message: str | None = None  # shown when there are no suggestions
+    threshold: float
+    language: str
+
+
+class FeedbackRequest(BaseModel):
+    analysis_id: int = Field(..., ge=1)
+    tip_id: str = Field(..., max_length=40)
+    decision: Literal["accepted", "rejected"]
+
+
+class FeedbackResponse(BaseModel):
+    tip_id: str
+    decision: str
+
+
+class FeedbackChoicesResponse(BaseModel):
+    choices: dict[str, str]
+
+
+class CategoryStat(BaseModel):
+    category: str
+    accepted: int
+    rejected: int
+
+
+class RecommendationStatsResponse(BaseModel):
+    accepted: int
+    rejected: int
+    total: int
+    accepted_percent: int | None
+    categories: list[CategoryStat]

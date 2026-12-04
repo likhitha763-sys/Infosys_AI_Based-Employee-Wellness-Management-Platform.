@@ -20,6 +20,9 @@ DASHBOARD_URL = f"{API_BASE_URL}/api/dashboard"
 EXPORT_URL = f"{API_BASE_URL}/api/history/export"
 GOALS_URL = f"{API_BASE_URL}/api/goals"
 RESOURCES_URL = f"{API_BASE_URL}/api/resources"
+RECOMMEND_URL = f"{API_BASE_URL}/api/recommend"
+RECOMMEND_FEEDBACK_URL = f"{RECOMMEND_URL}/feedback"
+RECOMMEND_STATS_URL = f"{RECOMMEND_URL}/stats"
 LANGUAGES_URL = f"{API_BASE_URL}/api/languages"
 TRANSLATIONS_URL = f"{API_BASE_URL}/api/translations"
 LANGUAGE_SETTING_URL = f"{API_BASE_URL}/api/settings/language"
@@ -263,3 +266,30 @@ def get_screen_time_month(token, year=None, month=None):
 def delete_screen_time(token):
     """Delete all of the user's screen-time records. Returns ({deleted}, error)."""
     return send_request("DELETE", SCREEN_TIME_URL, token=token)
+
+# ---------------------------------------------------------------------------
+# Recommendations
+# ---------------------------------------------------------------------------
+
+
+def get_recommendations(token, scores):
+    """Suggestions for emotion scores, in the user's language. Returns (data, error)."""
+    return send_request("POST", RECOMMEND_URL, token=token, payload={"scores": scores})
+
+
+def send_recommendation_feedback(token, analysis_id, tip_id, decision):
+    """Record 'accepted' or 'rejected' for one tip on one saved entry. Returns (data, error)."""
+    return send_request(
+        "POST", RECOMMEND_FEEDBACK_URL, token=token,
+        payload={"analysis_id": analysis_id, "tip_id": tip_id, "decision": decision},
+    )
+
+
+def get_recommendation_choices(token, analysis_id):
+    """The user's earlier choices for one entry. Returns ({choices}, error)."""
+    return send_request("GET", f"{RECOMMEND_FEEDBACK_URL}/{int(analysis_id)}", token=token)
+
+
+def get_recommendation_stats(token):
+    """Accepted and rejected counts. Returns (data, error)."""
+    return send_request("GET", RECOMMEND_STATS_URL, token=token)

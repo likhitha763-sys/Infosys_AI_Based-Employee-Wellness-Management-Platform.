@@ -6,7 +6,7 @@ This module contains no web code. FastAPI (main.py) calls these functions.
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .models import Analysis
+from .models import Analysis, RecommendationFeedback
 
 # Fields every result has.
 REQUIRED_FIELDS = (
@@ -62,7 +62,8 @@ def list_all_analyses(db: Session, user_id):
 
 
 def delete_all_analyses(db: Session, user_id):
-    """Delete every saved analysis of a user. Returns how many were deleted."""
+    """Delete every saved analysis of a user, and the suggestion choices made on them."""
+    db.execute(delete(RecommendationFeedback).where(RecommendationFeedback.user_id == user_id))
     result = db.execute(delete(Analysis).where(Analysis.user_id == user_id))
     db.commit()
     return result.rowcount

@@ -48,6 +48,12 @@ from .schemas import (
     LanguageUpdate,
     ScreenTimeHeartbeat,
     ScreenTimeSettingsUpdate,
+    FeedbackChoicesResponse, 
+    FeedbackRequest, 
+    FeedbackResponse, 
+    RecommendRequest,
+    RecommendResponse, 
+    RecommendationStatsResponse,
 )
 from .security import (
     SecurityConfigError,
@@ -80,6 +86,14 @@ from .screen_time import (
     get_today,
     record_heartbeat,
     set_consent,
+)
+from .recommendations import recommend as recommend_tips
+from .rec_feedback import (
+    AnalysisNotFoundError,
+    UnknownTipError,
+    get_choices,
+    get_stats,
+    save_feedback,
 )
 from .safety import check_urgent
 from .translation import (
@@ -373,7 +387,7 @@ def update_language(
 def save_or_fail(db, user, results):
     """Save results for the user. Turns database errors into a safe 500."""
     try:
-        save_analyses(db, user.id, results)
+        return save_analyses(db, user.id, results)
     except Exception:
         db.rollback()
         logger.exception("Could not save analysis results")
@@ -384,6 +398,7 @@ def save_or_fail(db, user, results):
                 "Please try again."
             ),
         )
+
 
 @app.post("/api/analyze", response_model=AnalyzeResponse, tags=["Sentiment"])
 def analyze(
@@ -406,8 +421,8 @@ def analyze(
     result["translated_text"] = prepared.english_text if prepared.translated else None
     result["translation_truncated"] = prepared.truncated
 
-    if save:
-        save_or_fail(db, current_user, [result])
+    saved = save_or_fail(db, current_user, [result]) if save else None
+    result["analysis_id"] = saved[0].id if saved else None
     result["emotion_engine"] = last_engine() if result.get("predicted_emotion") else None
     result["safety_alert"] = check_urgent(original_text) or check_urgent(prepared.english_text)
     return result
@@ -717,4 +732,84 @@ def remove_screen_time(
         logger.exception("Could not delete screen time")
         raise HTTPException(
             status_code=500, detail="Your screen-time records could not be deleted."
+        )
+        
+# ---------------------------------------------------------------------------
+# Recommendations (login required)
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/recommend", response_model=RecommendResponse, tags=["Recommendations"])
+def recommend_for_scores(
+    request: RecommendRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Supportive suggestions for emotion scores, in the user's saved language."""
+    language = current_user.preferred_language
+    if not is_supported(language or ""):
+        language = DEFAULT_LANGUAGE
+    return {**recommend_tips(request.scores, language), "language": language}
+
+
+@app.post("/api/recommend/feedback", response_model=FeedbackResponse, tags=["Recommendations"])
+def give_recommendation_feedback(
+    request: FeedbackRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Record that the user accepted or rejected a suggestion for one of their saved entries."""
+    try:
+        row = save_feedback(
+            db, current_user, request.analysis_id, request.tip_id,
+            request.decision, current_user.preferred_language,
+        )
+    except UnknownTipError:
+        raise HTTPException(status_code=400, detail="Unknown suggestion.")
+    except AnalysisNotFoundError:
+        raise HTTPException(status_code=404, detail="Entry not found.")
+    except Exception:
+        db.rollback()
+        logger.exception("Could not save a suggestion choice")
+        raise HTTPException(
+            status_code=500, detail="Your choice could not be saved. Please try again."
+        )
+    return {"tip_id": row.tip_id, "decision": row.decision}
+
+
+@app.get(
+    "/api/recommend/feedback/{analysis_id}",
+    response_model=FeedbackChoicesResponse,
+    tags=["Recommendations"],
+)
+def read_recommendation_choices(
+    analysis_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """The user's earlier choices for one entry (empty for an entry that is not theirs)."""
+    try:
+        return {"choices": get_choices(db, current_user.id, analysis_id)}
+    except Exception:
+        logger.exception("Could not read suggestion choices")
+        raise HTTPException(
+            status_code=500, detail="Your choices could not be loaded. Please try again."
+        )
+
+
+@app.get(
+    "/api/recommend/stats",
+    response_model=RecommendationStatsResponse,
+    tags=["Recommendations"],
+)
+def read_recommendation_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Accepted and rejected suggestion counts for the logged-in user."""
+    try:
+        return get_stats(db, current_user.id)
+    except Exception:
+        logger.exception("Could not read suggestion statistics")
+        raise HTTPException(
+            status_code=500, detail="Your statistics could not be loaded. Please try again."
         )

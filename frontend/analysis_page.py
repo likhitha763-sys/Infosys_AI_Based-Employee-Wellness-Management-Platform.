@@ -21,6 +21,7 @@ import dashboard_page
 import views
 
 import localization
+import recommendation_helpers
 import screen_time_page
 import screen_time_tracker
 
@@ -480,7 +481,90 @@ def render_translation_notice(result, key_prefix):
                 "ci_tr_truncated",
                 "Your entry was long, so only the first part was translated and analyzed.",
             )
-        )      
+        ) 
+        
+def choose_recommendation(analysis_id, tip_id, decision):
+    """Button callback: record that the user accepted or rejected a suggestion."""
+    try:
+        _, error = api_client.send_recommendation_feedback(
+            get_token(), analysis_id, tip_id, decision
+        )
+    except api_client.SessionExpiredError:
+        return  # the next page load asks the user to log in again
+    if error:
+        st.session_state["rec_error"] = error
+
+
+def render_recommendations(result, key_prefix):
+    """Supportive suggestions for the emotions in one entry, with accept and reject buttons."""
+    if result.get("safety_alert"):
+        return  # the urgent-help message above is the right response, not self-care tips
+    scores = recommendation_helpers.scores_for(result)
+    if not scores:
+        return
+
+    data, error = api_client.get_recommendations(get_token(), scores)
+    if error:
+        st.warning(error)
+        return
+
+    st.markdown("#### " + screen("rec_title", "Suggestions for you"))
+    st.caption(
+        screen(
+            "rec_intro",
+            "These are general self-care ideas based on the emotions found in this entry. "
+            "They are not medical advice and not a diagnosis.",
+        )
+    )
+    problem = st.session_state.pop("rec_error", None)
+    if problem:
+        st.warning(problem)
+
+    items = data["recommendations"]
+    if not items:
+        if data.get("message"):
+            st.info(data["message"])
+        return
+
+    analysis_id = recommendation_helpers.entry_id(result)
+    choices = {}
+    if analysis_id:
+        found, _ = api_client.get_recommendation_choices(get_token(), analysis_id)
+        choices = (found or {}).get("choices", {})
+    else:
+        st.caption(
+            screen(
+                "rec_not_saved",
+                "Choices are recorded for saved entries. If this entry was saved, open it "
+                "from My History to respond to its suggestions.",
+            )
+        )
+
+    for item in items:
+        with st.container(border=True):
+            st.write(item["text"])
+            if not analysis_id:
+                continue
+            decision = choices.get(item["id"])
+            accept_column, reject_column, status_column = st.columns([2, 2, 4])
+            accept_column.button(
+                screen("rec_accept", "I'll try this"),
+                key=f"{key_prefix}_accept_{item['id']}",
+                type="primary" if decision == "accepted" else "secondary",
+                on_click=choose_recommendation,
+                args=(analysis_id, item["id"], "accepted"),
+            )
+            reject_column.button(
+                screen("rec_reject", "Not for me"),
+                key=f"{key_prefix}_reject_{item['id']}",
+                type="primary" if decision == "rejected" else "secondary",
+                on_click=choose_recommendation,
+                args=(analysis_id, item["id"], "rejected"),
+            )
+            if decision == "accepted":
+                status_column.caption(screen("rec_chosen_accepted", "You chose: I'll try this"))
+            elif decision == "rejected":
+                status_column.caption(screen("rec_chosen_rejected", "You chose: Not for me"))     
 
 
 def render_result(result, key_prefix="single"):
@@ -528,6 +612,7 @@ def render_result(result, key_prefix="single"):
     if scores:
         st.caption(scores)
     render_comparison(result)
+    render_recommendations(result, key_prefix)
 
     left, right = st.columns(2)
     left.text_area(
@@ -676,8 +761,11 @@ def render_text_section():
         if api_error:
             st.error(api_error)
             return
+        st.session_state["single_result"] = {"result": result, "saved": save}
 
-        if save:
+    stored = st.session_state.get("single_result")
+    if stored:
+        if stored["saved"]:
             st.success(
                 screen("ci_done_saved", "Analysis complete. The result was saved to your history.")
             )
@@ -688,7 +776,8 @@ def render_text_section():
                     "Analysis complete. Nothing was saved, because saving is switched off.",
                 )
             )
-        render_result(result, key_prefix=f"single_{abs(hash(result['original_text']))}")
+        shown = stored["result"]
+        render_result(shown, key_prefix=f"single_{abs(hash(shown['original_text']))}")
 
 
 def render_txt_section():
@@ -876,7 +965,7 @@ def render_privacy_section():
         if error:
             st.error(error)
         else:
-            for key in ("txt_results", "csv_results", "export_json", "export_count"):
+            for key in ("txt_results", "csv_results", "single_result", "export_json", "export_count"):
                 st.session_state.pop(key, None)
             st.session_state["history_page"] = 0
             st.success(f"Deleted {data['deleted']} saved analyses.")

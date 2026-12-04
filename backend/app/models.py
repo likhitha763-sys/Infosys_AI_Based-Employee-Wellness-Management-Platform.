@@ -41,6 +41,9 @@ class User(Base):
     goals: Mapped[list["Goal"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    feedback: Mapped[list["RecommendationFeedback"]] = relationship(
+        cascade="all, delete-orphan"
+    )
 
 
 class Analysis(Base):
@@ -126,3 +129,21 @@ class ActivityUsage(Base):
     usage_date: Mapped[date] = mapped_column(Date, index=True)
     activity: Mapped[str] = mapped_column(String(30))
     seconds: Mapped[int] = mapped_column(default=0)
+    
+class RecommendationFeedback(Base):
+    """A user's choice (accepted or rejected) about one suggested tip for one saved entry."""
+
+    __tablename__ = "recommendation_feedback"
+    __table_args__ = (
+        UniqueConstraint("user_id", "analysis_id", "tip_id", name="uq_feedback_user_analysis_tip"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    analysis_id: Mapped[int] = mapped_column(ForeignKey("analyses.id"), index=True)
+    tip_id: Mapped[str] = mapped_column(String(40))
+    category: Mapped[str] = mapped_column(String(20))
+    decision: Mapped[str] = mapped_column(String(10))
+    language: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
