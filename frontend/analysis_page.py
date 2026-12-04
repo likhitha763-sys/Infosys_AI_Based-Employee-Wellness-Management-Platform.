@@ -414,14 +414,45 @@ def history_table(items):
             "Compound": [item["compound_score"] for item in items],
         }
     )
+    
+LANGUAGE_NAMES = {
+    "hi": "Hindi",
+    "mr": "Marathi",
+    "te": "Telugu",
+    "ta": "Tamil",
+    "ml": "Malayalam",
+    "kn": "Kannada",
+}
+
+
+def render_translation_notice(result, key_prefix):
+    """When the entry was translated, say so and show the English version."""
+    language = LANGUAGE_NAMES.get(result.get("source_language"), "another language")
+    st.info(
+        f"Your entry is written in {language}. MoodMentor translated it to English "
+        "to read the emotion. Translation can change the meaning, so please check "
+        "that the English version below matches what you meant. If it does not, "
+        "treat the emotion result as unreliable."
+    )
+    st.text_area(
+        "English translation (this is what was analyzed)",
+        value=result["translated_text"],
+        height=120,
+        disabled=True,
+        key=f"{key_prefix}_translation",
+    )
+    if result.get("translation_truncated"):
+        st.warning("Your entry was long, so only the first part was translated and analyzed.")        
 
 
 def render_result(result, key_prefix="single"):
     """Show the sentiment report for one analyzed text."""
     if result.get("safety_alert"):
         st.error(SAFETY_MESSAGE)
+    if result.get("translated_text"):
+        render_translation_notice(result, key_prefix)
     st.subheader("Sentiment report")
-
+    
     columns = st.columns(5)
     columns[0].metric("Sentiment", result["sentiment"])
     columns[1].metric("Compound", f"{result['compound_score']:.4f}")
@@ -569,6 +600,11 @@ def render_text_section():
         max_chars=MAX_TEXT_LENGTH,
         placeholder="For example: I am very happy today. Everything is going well!",
         key="text_input",
+    )
+    st.caption(
+        "You can write in English, Hindi, Marathi, Telugu, Tamil, Malayalam or Kannada. "
+        "Text in an Indian language is translated to English first, on the MoodMentor "
+        "server, not by an outside service."
     )
 
     if st.button("Analyze Sentiment", type="primary", key="text_button"):
@@ -832,6 +868,8 @@ def render_emotion_analytics():
 
         if result.get("safety_alert"):
             st.error(SAFETY_MESSAGE)
+        if result.get("translated_text"):
+            render_translation_notice(result, "analytics")
         if result.get("top_emotions"):
             render_comparison(result)
         else:

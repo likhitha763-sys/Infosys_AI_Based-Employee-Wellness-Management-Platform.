@@ -119,10 +119,13 @@ def login_user(email, password):
 
 
 def analyze_text(token, text, save=True):
-    """Analyze one text. With save=False nothing is stored. Returns (result, error)."""
+    """Analyze one text. With save=False nothing is stored. Returns (result, error).
+
+    Translating a long entry can take a while, so this waits longer than usual.
+    """
     return send_request(
         "POST", ANALYZE_URL, token=token, payload={"text": text},
-        params={"save": str(save).lower()},
+        params={"save": str(save).lower()}, timeout=BATCH_TIMEOUT,
     )
 
 

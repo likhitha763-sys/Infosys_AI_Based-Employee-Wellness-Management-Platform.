@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     check("the old table has no emotion columns", "predicted_emotion" not in column_names(old, "analyses"))
 
     added = add_missing_columns(old)
-    check("the update adds exactly the two emotion columns", sorted(added) == ["emotion_confidence", "predicted_emotion"])
+    check("the update adds exactly the four later columns", sorted(added) == ["emotion_confidence", "predicted_emotion", "source_language", "translated_text"])
     check("the columns now exist", {"predicted_emotion", "emotion_confidence"} <= column_names(old, "analyses"))
 
     with Session(old) as session:

@@ -2,6 +2,7 @@
 
 This file only handles the user interface. All numbers come from the
 FastAPI backend (GET /api/dashboard), calculated from saved analyses.
+Screen text goes through tr() and trf(), so it follows the language the user chose.
 """
 
 import pandas as pd
@@ -10,10 +11,27 @@ import streamlit as st
 import api_client
 import charts
 import views
+from localization import tr, trf
 
 RHYTHM_LIMITS = [20, 50, 100, 200]
 RECENT_ENTRIES = 10
 EMOTION_CARDS = 6
+
+NO_EMOTIONS_NOTE = (
+    "No emotions have been detected yet. Entries you analyze from now on "
+    "will include one when emotion detection is switched on."
+)
+PARTIAL_EMOTIONS_NOTE = (
+    "Emotion was detected for {with_emotion} of your {total} entries. Older entries, "
+    "or entries analyzed while emotion detection was off, are left out of the emotion charts."
+)
+DEFAULT_COLUMN_NAMES = {
+    "date": "Date",
+    "text": "Text",
+    "emotion": "Emotion",
+    "sentiment": "Sentiment",
+    "compound": "Compound",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -30,52 +48,58 @@ def format_average(value):
     return f"{value:+.3f}"
 
 
-def describe_sentiment_leaders(labels):
-    """Text for the most common sentiment (more than one label means a tie)."""
+def describe_sentiment_leaders(labels, tie_text="tie", names=None):
+    """Text for the most common sentiment (more than one label means a tie).
+
+    names optionally maps "Positive" and so on to the words shown to the user.
+    """
     if not labels:
         return "—"
-    if len(labels) == 1:
-        return labels[0]
-    return " / ".join(labels) + " (tie)"
+    names = names or {}
+    shown = [names.get(label, label) for label in labels]
+    if len(shown) == 1:
+        return shown[0]
+    return " / ".join(shown) + f" ({tie_text})"
 
 
-def describe_emotion_leaders(emotions):
+def describe_emotion_leaders(emotions, tie_text="tie"):
     """Text for the most common emotion (more than one means a tie)."""
     if not emotions:
         return "—"
     text = " / ".join(charts.emotion_label(item["name"], item["emoji"]) for item in emotions)
-    return text if len(emotions) == 1 else text + " (tie)"
+    return text if len(emotions) == 1 else f"{text} ({tie_text})"
 
 
-def coverage_note(total, with_emotion):
+def coverage_note(total, with_emotion, none_text=NO_EMOTIONS_NOTE, partial_text=PARTIAL_EMOTIONS_NOTE):
     """Explain when some entries have no saved emotion. None if all have one."""
     if total == 0 or with_emotion >= total:
         return None
     if with_emotion == 0:
-        return (
-            "No emotions have been detected yet. Entries you analyze from now on "
-            "will include one when emotion detection is switched on."
-        )
-    return (
-        f"Emotion was detected for {with_emotion} of your {total} entries. Older entries, "
-        "or entries analyzed while emotion detection was off, are left out of the emotion charts."
-    )
+        return none_text
+    try:
+        return partial_text.format(with_emotion=with_emotion, total=total)
+    except (KeyError, IndexError, ValueError):
+        return PARTIAL_EMOTIONS_NOTE.format(with_emotion=with_emotion, total=total)
 
 
-def recent_entries_table(rhythm, count=RECENT_ENTRIES):
+def recent_entries_table(rhythm, count=RECENT_ENTRIES, column_names=None, sentiment_names=None):
     """The newest entries first, as a table."""
+    names = {**DEFAULT_COLUMN_NAMES, **(column_names or {})}
+    sentiment_names = sentiment_names or {}
     newest_first = list(reversed(rhythm))[:count]
     return pd.DataFrame(
         {
             "#": [point["number"] for point in newest_first],
-            "Date": [charts.format_time(point["created_at"]) for point in newest_first],
-            "Text": [point["text_preview"] for point in newest_first],
-            "Emotion": [
+            names["date"]: [charts.format_time(point["created_at"]) for point in newest_first],
+            names["text"]: [point["text_preview"] for point in newest_first],
+            names["emotion"]: [
                 charts.emotion_label(point.get("emotion_name"), point.get("emotion_emoji"))
                 for point in newest_first
             ],
-            "Sentiment": [point["sentiment"] for point in newest_first],
-            "Compound": [point["compound_score"] for point in newest_first],
+            names["sentiment"]: [
+                sentiment_names.get(point["sentiment"], point["sentiment"]) for point in newest_first
+            ],
+            names["compound"]: [point["compound_score"] for point in newest_first],
         }
     )
 
@@ -85,23 +109,44 @@ def recent_entries_table(rhythm, count=RECENT_ENTRIES):
 # ---------------------------------------------------------------------------
 
 
+def sentiment_names():
+    """The sentiment labels in the user's language."""
+    return {
+        "Positive": tr("sent_positive", "Positive"),
+        "Neutral": tr("sent_neutral", "Neutral"),
+        "Negative": tr("sent_negative", "Negative"),
+    }
+
+
 def render_summary_cards(summary):
+    names = sentiment_names()
+    tie = tr("dash_tie", "tie")
     cards = [
-        ("Journal entries", str(summary["total_entries"]), "Saved analyses in your account."),
         (
-            "Average sentiment",
+            tr("dash_card_entries", "Journal entries"),
+            str(summary["total_entries"]),
+            tr("dash_card_entries_help", "Saved analyses in your account."),
+        ),
+        (
+            tr("dash_card_avg", "Average sentiment"),
             format_average(summary["average_compound"]),
-            "Average compound score, from -1 (very negative) to +1 (very positive).",
+            tr(
+                "dash_card_avg_help",
+                "Average compound score, from -1 (very negative) to +1 (very positive).",
+            ),
         ),
         (
-            "Most common sentiment",
-            describe_sentiment_leaders(summary["most_common_sentiments"]),
-            "The sentiment label that appears most often.",
+            tr("dash_card_sent", "Most common sentiment"),
+            describe_sentiment_leaders(summary["most_common_sentiments"], tie, names),
+            tr("dash_card_sent_help", "The sentiment label that appears most often."),
         ),
         (
-            "Most common emotion",
-            describe_emotion_leaders(summary["most_common_emotions"]),
-            "The most frequent detected emotion. Neutral and 'no clear emotion' are not counted.",
+            tr("dash_card_emotion", "Most common emotion"),
+            describe_emotion_leaders(summary["most_common_emotions"], tie),
+            tr(
+                "dash_card_emotion_help",
+                "The most frequent detected emotion. Neutral and 'no clear emotion' are not counted.",
+            ),
         ),
     ]
     for column, (title, value, help_text) in zip(st.columns(4), cards):
@@ -122,14 +167,16 @@ def render_emotion_cards(emotion_counts):
     """Small emoji cards for the most frequent emotions."""
     top = emotion_counts[:EMOTION_CARDS]
     if not top:
-        st.info("No specific emotions have been detected yet.")
+        st.info(tr("dash_emotions_empty", "No specific emotions have been detected yet."))
         return
+    one = tr("dash_entry_one", "entry")
+    many = tr("dash_entry_many", "entries")
     for column, item in zip(st.columns(len(top)), top):
         with column:
             with st.container(border=True):
                 st.markdown(f"### {item['emoji']}")
                 st.write(f"**{item['name']}**")
-                st.caption(f"{item['count']} {'entry' if item['count'] == 1 else 'entries'}")
+                st.caption(f"{item['count']} {one if item['count'] == 1 else many}")
 
 
 def render_mood_dashboard():
@@ -137,9 +184,12 @@ def render_mood_dashboard():
     token = st.session_state.get("token")
 
     title_column, limit_column = st.columns([3, 1])
-    title_column.subheader("Your mood dashboard")
+    title_column.subheader(tr("dash_title", "Your mood dashboard"))
     limit = limit_column.selectbox(
-        "Entries in the line chart", RHYTHM_LIMITS, index=1, key="dashboard_rhythm_limit"
+        tr("dash_limit_label", "Entries in the line chart"),
+        RHYTHM_LIMITS,
+        index=1,
+        key="dashboard_rhythm_limit",
     )
 
     data, error = api_client.get_dashboard(token, limit)
@@ -149,19 +199,30 @@ def render_mood_dashboard():
 
     summary = data["summary"]
     st.caption(
-        "Everything here is calculated from your saved analyses. Sentiment (positive, "
-        "negative, or neutral) and detected emotion are separate results from two "
-        "different tools."
+        tr(
+            "dash_intro",
+            "Everything here is calculated from your saved analyses. Sentiment (positive, "
+            "negative, or neutral) and detected emotion are separate results from two "
+            "different tools.",
+        )
     )
 
     if summary["total_entries"] == 0:
         st.info(
-            "You have no saved analyses yet. Analyze some text in the other tabs and "
-            "your dashboard will fill in here."
+            tr(
+                "dash_empty",
+                "You have no saved analyses yet. Analyze some text in the other tabs and "
+                "your dashboard will fill in here.",
+            )
         )
         return
 
-    note = coverage_note(summary["total_entries"], summary["entries_with_emotion"])
+    note = coverage_note(
+        summary["total_entries"],
+        summary["entries_with_emotion"],
+        none_text=tr("dash_cov_none", NO_EMOTIONS_NOTE),
+        partial_text=tr("dash_cov_partial", PARTIAL_EMOTIONS_NOTE),
+    )
     if note:
         st.caption(note)
 
@@ -170,44 +231,87 @@ def render_mood_dashboard():
     rhythm = data["rhythm"]
     left, right = st.columns([3, 2])
     with left:
-        st.markdown("#### Emotional rhythm")
-        show_chart(charts.build_rhythm_figure(rhythm), "dashboard_rhythm", "No entries to chart yet.")
-        caption = "Each point is one entry's compound sentiment score (VADER)."
+        st.markdown("#### " + tr("dash_rhythm_title", "Emotional rhythm"))
+        show_chart(
+            charts.build_rhythm_figure(rhythm),
+            "dashboard_rhythm",
+            tr("dash_rhythm_empty", "No entries to chart yet."),
+        )
+        caption = tr(
+            "dash_rhythm_caption", "Each point is one entry's compound sentiment score (VADER)."
+        )
         if len(rhythm) < summary["total_entries"]:
-            caption += f" Showing your newest {len(rhythm)} of {summary['total_entries']} entries."
+            caption += " " + trf(
+                "dash_rhythm_showing",
+                "Showing your newest {shown} of {total} entries.",
+                shown=len(rhythm),
+                total=summary["total_entries"],
+            )
         st.caption(caption)
 
     with right:
         include = st.checkbox(
-            "Include neutral and 'no clear emotion'",
+            tr("dash_include", "Include neutral and 'no clear emotion'"),
             value=False,
             key="dashboard_include_non_emotions",
-            help="These are not specific emotions, so they are hidden by default.",
+            help=tr(
+                "dash_include_help",
+                "These are not specific emotions, so they are hidden by default.",
+            ),
         )
-        emotion_tab, counts_tab, sentiment_tab = st.tabs(["Emotion mix", "Emotion counts", "Sentiment mix"])
-        no_emotions = "No specific emotions to show yet. Analyze more text, or turn on the option above."
+        emotion_tab, counts_tab, sentiment_tab = st.tabs(
+            [
+                tr("dash_tab_mix", "Emotion mix"),
+                tr("dash_tab_counts", "Emotion counts"),
+                tr("dash_tab_sentiment", "Sentiment mix"),
+            ]
+        )
+        no_emotions = tr(
+            "dash_no_emotions_chart",
+            "No specific emotions to show yet. Analyze more text, or turn on the option above.",
+        )
         with emotion_tab:
             show_chart(
                 charts.build_emotion_doughnut(data["emotion_counts"], include),
-                "dashboard_doughnut", no_emotions,
+                "dashboard_doughnut",
+                no_emotions,
             )
-            st.caption("Percentages are shares of the emotions shown.")
+            st.caption(tr("dash_mix_caption", "Percentages are shares of the emotions shown."))
         with counts_tab:
             show_chart(
                 charts.build_emotion_bar(data["emotion_counts"], include),
-                "dashboard_emotion_bar", no_emotions,
+                "dashboard_emotion_bar",
+                no_emotions,
             )
         with sentiment_tab:
             show_chart(
                 charts.build_sentiment_bar(data["sentiment_counts"]),
-                "dashboard_sentiment_bar", "No sentiment results yet.",
+                "dashboard_sentiment_bar",
+                tr("dash_sent_empty", "No sentiment results yet."),
             )
-            st.caption("Counts of entries by VADER sentiment label.")
+            st.caption(
+                tr("dash_sent_caption", "Counts of entries by VADER sentiment label.")
+            )
 
-    st.markdown("#### Emotions detected")
+    st.markdown("#### " + tr("dash_emotions_title", "Emotions detected"))
     render_emotion_cards(charts.filter_emotions(data["emotion_counts"], include))
 
-    st.markdown("#### Recent journal entries")
-    st.dataframe(recent_entries_table(rhythm), hide_index=True)
-    st.caption("Open the My history tab to see every entry with its full report.")
-    st.caption(views.DISCLAIMER)
+    st.markdown("#### " + tr("dash_recent_title", "Recent journal entries"))
+    columns = {
+        "date": tr("dash_col_date", "Date"),
+        "text": tr("dash_col_text", "Text"),
+        "emotion": tr("dash_col_emotion", "Emotion"),
+        "sentiment": tr("dash_col_sentiment", "Sentiment"),
+        "compound": tr("dash_col_compound", "Compound"),
+    }
+    st.dataframe(
+        recent_entries_table(rhythm, column_names=columns, sentiment_names=sentiment_names()),
+        hide_index=True,
+    )
+    st.caption(
+        tr(
+            "dash_history_hint",
+            "Open the My history tab to see every entry with its full report.",
+        )
+    )
+    st.caption(tr("disclaimer", views.DISCLAIMER))

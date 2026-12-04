@@ -241,3 +241,15 @@ def prepare_text(text, preferred_language=None):
     if not english:
         raise TranslationError("The text could not be translated. Please try again.")
     return Prepared(english, language, True, truncated)
+
+def warm_up():
+    """Load the translation model ahead of the first request. Never raises an error."""
+    if not is_enabled():
+        return
+    try:
+        engine = get_engine()
+        if hasattr(engine, "_load"):
+            engine._load()
+        logger.info("Translation model is ready.")
+    except Exception as exc:
+        logger.warning("Translation model could not be loaded yet: %s", type(exc).__name__)
