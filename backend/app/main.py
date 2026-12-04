@@ -118,7 +118,7 @@ async def lifespan(app):
     except SecurityConfigError as exc:
         logger.error("Login is disabled until this is fixed: %s", exc)
      # Load the emotion model in the background so the first request is fast.
-    threading.Thread(target=warm_up_translation, daemon=True).start()
+    threading.Thread(target=warm_up, daemon=True).start()
     yield
 
 
