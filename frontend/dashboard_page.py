@@ -62,11 +62,11 @@ def describe_sentiment_leaders(labels, tie_text="tie", names=None):
     return " / ".join(shown) + f" ({tie_text})"
 
 
-def describe_emotion_leaders(emotions, tie_text="tie"):
+def describe_emotion_leaders(emotions, tie_text="tie", labels=None):
     """Text for the most common emotion (more than one means a tie)."""
     if not emotions:
         return "—"
-    text = " / ".join(charts.emotion_label(item["name"], item["emoji"]) for item in emotions)
+    text = " / ".join(charts.emotion_label(item["name"], item["emoji"], labels) for item in emotions)
     return text if len(emotions) == 1 else f"{text} ({tie_text})"
 
 
@@ -82,7 +82,7 @@ def coverage_note(total, with_emotion, none_text=NO_EMOTIONS_NOTE, partial_text=
         return PARTIAL_EMOTIONS_NOTE.format(with_emotion=with_emotion, total=total)
 
 
-def recent_entries_table(rhythm, count=RECENT_ENTRIES, column_names=None, sentiment_names=None):
+def recent_entries_table(rhythm, count=RECENT_ENTRIES, column_names=None, sentiment_names=None, labels=None):
     """The newest entries first, as a table."""
     names = {**DEFAULT_COLUMN_NAMES, **(column_names or {})}
     sentiment_names = sentiment_names or {}
@@ -93,7 +93,7 @@ def recent_entries_table(rhythm, count=RECENT_ENTRIES, column_names=None, sentim
             names["date"]: [charts.format_time(point["created_at"]) for point in newest_first],
             names["text"]: [point["text_preview"] for point in newest_first],
             names["emotion"]: [
-                charts.emotion_label(point.get("emotion_name"), point.get("emotion_emoji"))
+                charts.emotion_label(point.get("emotion_name"), point.get("emotion_emoji"), labels)
                 for point in newest_first
             ],
             names["sentiment"]: [
@@ -117,8 +117,44 @@ def sentiment_names():
         "Negative": tr("sent_negative", "Negative"),
     }
 
+CHART_TEXT_DEFAULTS = {
+    "ch_y_compound": "Compound sentiment score",
+    "ch_x_entry_number": "Entry number",
+    "ch_neutral_line": "Neutral (0)",
+    "ch_entry": "Entry",
+    "ch_compound_score": "Compound score",
+    "ch_sentiment": "Sentiment",
+    "ch_emotion": "Emotion",
+    "ch_entries": "Entries",
+    "ch_entries_lower": "entries",
+    "ch_not_analyzed": "Not analyzed",
+}
 
-def render_summary_cards(summary):
+EMOTION_NAME_DEFAULTS = {
+    "emo_happiness": "Happiness", "emo_sadness": "Sadness", "emo_anger": "Anger",
+    "emo_fear": "Fear", "emo_surprise": "Surprise", "emo_disgust": "Disgust",
+    "emo_love": "Love", "emo_excitement": "Excitement", "emo_confusion": "Confusion",
+    "emo_embarrassment": "Embarrassment", "emo_pride": "Pride",
+    "emo_nervousness": "Nervousness", "emo_admiration": "Admiration",
+    "emo_amusement": "Amusement", "emo_annoyance": "Annoyance",
+    "emo_approval": "Approval", "emo_caring": "Caring", "emo_curiosity": "Curiosity",
+    "emo_desire": "Desire", "emo_disappointment": "Disappointment",
+    "emo_disapproval": "Disapproval", "emo_gratitude": "Gratitude",
+    "emo_grief": "Grief", "emo_optimism": "Optimism", "emo_realization": "Realization",
+    "emo_relief": "Relief", "emo_remorse": "Remorse", "emo_neutral": "Neutral",
+    "emo_no_clear_emotion": "No clear emotion",
+}
+
+
+def chart_labels():
+    """Every chart text and emotion name in the user's language, in one dictionary."""
+    labels = {key: tr(key, default) for key, default in CHART_TEXT_DEFAULTS.items()}
+    labels.update({key: tr(key, default) for key, default in EMOTION_NAME_DEFAULTS.items()})
+    labels.update({"sent_" + name.lower(): text for name, text in sentiment_names().items()})
+    return labels
+
+
+def render_summary_cards(summary, labels=None):
     names = sentiment_names()
     tie = tr("dash_tie", "tie")
     cards = [
@@ -142,7 +178,7 @@ def render_summary_cards(summary):
         ),
         (
             tr("dash_card_emotion", "Most common emotion"),
-            describe_emotion_leaders(summary["most_common_emotions"], tie),
+            describe_emotion_leaders(summary["most_common_emotions"], tie, labels),
             tr(
                 "dash_card_emotion_help",
                 "The most frequent detected emotion. Neutral and 'no clear emotion' are not counted.",
@@ -163,7 +199,7 @@ def show_chart(figure, key, empty_message):
         st.plotly_chart(figure, key=key)
 
 
-def render_emotion_cards(emotion_counts):
+def render_emotion_cards(emotion_counts, labels=None):
     """Small emoji cards for the most frequent emotions."""
     top = emotion_counts[:EMOTION_CARDS]
     if not top:
@@ -175,7 +211,7 @@ def render_emotion_cards(emotion_counts):
         with column:
             with st.container(border=True):
                 st.markdown(f"### {item['emoji']}")
-                st.write(f"**{item['name']}**")
+                st.write(f"**{item['name'], labels}**")
                 st.caption(f"{item['count']} {one if item['count'] == 1 else many}")
 
 
@@ -198,6 +234,7 @@ def render_mood_dashboard():
         return
 
     summary = data["summary"]
+    labels = chart_labels()
     st.caption(
         tr(
             "dash_intro",
@@ -226,14 +263,14 @@ def render_mood_dashboard():
     if note:
         st.caption(note)
 
-    render_summary_cards(summary)
+    render_summary_cards(summary, labels)
 
     rhythm = data["rhythm"]
     left, right = st.columns([3, 2])
     with left:
         st.markdown("#### " + tr("dash_rhythm_title", "Emotional rhythm"))
         show_chart(
-            charts.build_rhythm_figure(rhythm),
+            charts.build_rhythm_figure(rhythm, labels),
             "dashboard_rhythm",
             tr("dash_rhythm_empty", "No entries to chart yet."),
         )
@@ -272,20 +309,20 @@ def render_mood_dashboard():
         )
         with emotion_tab:
             show_chart(
-                charts.build_emotion_doughnut(data["emotion_counts"], include),
+                charts.build_emotion_doughnut(data["emotion_counts"], include, labels),
                 "dashboard_doughnut",
                 no_emotions,
             )
             st.caption(tr("dash_mix_caption", "Percentages are shares of the emotions shown."))
         with counts_tab:
             show_chart(
-                charts.build_emotion_bar(data["emotion_counts"], include),
+                charts.build_emotion_bar(data["emotion_counts"], include, labels),
                 "dashboard_emotion_bar",
                 no_emotions,
             )
         with sentiment_tab:
             show_chart(
-                charts.build_sentiment_bar(data["sentiment_counts"]),
+                charts.build_sentiment_bar(data["sentiment_counts"], labels),
                 "dashboard_sentiment_bar",
                 tr("dash_sent_empty", "No sentiment results yet."),
             )
@@ -294,7 +331,7 @@ def render_mood_dashboard():
             )
 
     st.markdown("#### " + tr("dash_emotions_title", "Emotions detected"))
-    render_emotion_cards(charts.filter_emotions(data["emotion_counts"], include))
+    render_emotion_cards(charts.filter_emotions(data["emotion_counts"], include), labels)
 
     st.markdown("#### " + tr("dash_recent_title", "Recent journal entries"))
     columns = {
@@ -305,7 +342,7 @@ def render_mood_dashboard():
         "compound": tr("dash_col_compound", "Compound"),
     }
     st.dataframe(
-        recent_entries_table(rhythm, column_names=columns, sentiment_names=sentiment_names()),
+        recent_entries_table(rhythm, column_names=columns, sentiment_names=sentiment_names(), labels=labels),
         hide_index=True,
     )
     st.caption(

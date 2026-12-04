@@ -38,9 +38,35 @@ def format_time(value):
         return str(value)
 
 
-def emotion_label(name, emoji):
+def label_text(labels, key, default):
+    """A chart text in the user's language (the English default if there is none)."""
+    if labels and labels.get(key):
+        return labels[key]
+    return default
+
+
+def emotion_key(name):
+    """The translation key of an emotion's display name, e.g. 'Happiness' -> 'emo_happiness'."""
+    return "emo_" + str(name).strip().lower().replace(" ", "_")
+
+
+def translate_emotion_name(name, labels=None):
+    """An emotion's name in the user's language (unchanged if there is no translation)."""
+    if not name:
+        return name
+    return label_text(labels, emotion_key(name), name)
+
+
+def translate_sentiment(sentiment, labels=None):
+    """Positive, Neutral or Negative in the user's language."""
+    return label_text(labels, "sent_" + str(sentiment).lower(), sentiment)
+
+
+def emotion_label(name, emoji, labels=None):
     """Emoji and name together, or a note when no emotion was saved."""
-    return f"{emoji} {name}" if name else "Not analyzed"
+    if name:
+        return f"{emoji} {translate_emotion_name(name, labels)}"
+    return label_text(labels, "ch_not_analyzed", "Not analyzed")
 
 
 def filter_emotions(emotion_counts, include_non_emotions=False):
@@ -59,18 +85,23 @@ def chart_layout(figure, height):
 # ---------------------------------------------------------------------------
 
 
-def build_rhythm_figure(rhythm):
+def build_rhythm_figure(rhythm, labels=None):
     """Line chart of each entry's compound score, in chronological order."""
     if not rhythm:
         return None
+
+    entry_word = safe(label_text(labels, "ch_entry", "Entry"))
+    compound_word = safe(label_text(labels, "ch_compound_score", "Compound score"))
+    sentiment_word = safe(label_text(labels, "ch_sentiment", "Sentiment"))
+    emotion_word = safe(label_text(labels, "ch_emotion", "Emotion"))
 
     numbers = [point["number"] for point in rhythm]
     scores = [point["compound_score"] for point in rhythm]
     details = [
         [
             format_time(point["created_at"]),
-            point["sentiment"],
-            emotion_label(point.get("emotion_name"), point.get("emotion_emoji")),
+            translate_sentiment(point["sentiment"], labels),
+            emotion_label(point.get("emotion_name"), point.get("emotion_emoji"), labels),
             safe(point["text_preview"]),
         ]
         for point in rhythm
@@ -90,45 +121,46 @@ def build_rhythm_figure(rhythm):
             ),
             customdata=details,
             hovertemplate=(
-                "<b>Entry %{x}</b> (%{customdata[0]})<br>"
-                "Compound score: %{y:.4f}<br>"
-                "Sentiment: %{customdata[1]}<br>"
-                "Emotion: %{customdata[2]}<br>"
+                f"<b>{entry_word} %{{x}}</b> (%{{customdata[0]}})<br>"
+                f"{compound_word}: %{{y:.4f}}<br>"
+                f"{sentiment_word}: %{{customdata[1]}}<br>"
+                f"{emotion_word}: %{{customdata[2]}}<br>"
                 "%{customdata[3]}<extra></extra>"
             ),
         )
     )
     figure.add_hline(
         y=0, line_dash="dash", line_color="#888888",
-        annotation_text="Neutral (0)", annotation_position="bottom right",
+        annotation_text=label_text(labels, "ch_neutral_line", "Neutral (0)"),
+        annotation_position="bottom right",
     )
     figure.update_layout(
         showlegend=False,
         yaxis=dict(
-            title="Compound sentiment score",
+            title=label_text(labels, "ch_y_compound", "Compound sentiment score"),
             range=[-1.1, 1.1],
             tickvals=[-1, -0.5, 0, 0.5, 1],
             zeroline=False,
         ),
-        xaxis=dict(title="Entry number", tickformat="d", dtick=1 if len(rhythm) <= 20 else None),
+        xaxis=dict(
+            title=label_text(labels, "ch_x_entry_number", "Entry number"),
+            tickformat="d",
+            dtick=1 if len(rhythm) <= 20 else None,
+        ),
     )
     return chart_layout(figure, 380)
 
 
-# ---------------------------------------------------------------------------
-# Emotion mix (doughnut) and emotion counts (bars)
-# ---------------------------------------------------------------------------
-
-
-def build_emotion_doughnut(emotion_counts, include_non_emotions=False):
+def build_emotion_doughnut(emotion_counts, include_non_emotions=False, labels=None):
     """Doughnut chart: the share of each detected emotion."""
     shown = filter_emotions(emotion_counts, include_non_emotions)
     if not shown:
         return None
 
+    entries_word = safe(label_text(labels, "ch_entries_lower", "entries"))
     figure = go.Figure(
         go.Pie(
-            labels=[emotion_label(item["name"], item["emoji"]) for item in shown],
+            labels=[emotion_label(item["name"], item["emoji"], labels) for item in shown],
             values=[item["count"] for item in shown],
             hole=0.5,
             sort=False,  # keep the order given (most frequent first)
@@ -138,67 +170,66 @@ def build_emotion_doughnut(emotion_counts, include_non_emotions=False):
             ),
             textinfo="percent",
             textposition="auto",
-            hovertemplate="%{label}<br>%{value} entries (%{percent})<extra></extra>",
+            hovertemplate=f"%{{label}}<br>%{{value}} {entries_word} (%{{percent}})<extra></extra>",
         )
     )
     figure.update_layout(legend=dict(orientation="v"))
     return chart_layout(figure, 380)
 
 
-def build_emotion_bar(emotion_counts, include_non_emotions=False):
+def build_emotion_bar(emotion_counts, include_non_emotions=False, labels=None):
     """Horizontal bars: the number of entries per detected emotion."""
     shown = filter_emotions(emotion_counts, include_non_emotions)
     if not shown:
         return None
 
+    entries_word = safe(label_text(labels, "ch_entries_lower", "entries"))
     total = sum(item["count"] for item in shown)
     figure = go.Figure(
         go.Bar(
             x=[item["count"] for item in shown],
-            y=[emotion_label(item["name"], item["emoji"]) for item in shown],
+            y=[emotion_label(item["name"], item["emoji"], labels) for item in shown],
             orientation="h",
             marker_color=[PALETTE[index % len(PALETTE)] for index in range(len(shown))],
             text=[f"{item['count']} ({round(100 * item['count'] / total, 1)}%)" for item in shown],
             textposition="outside",
             cliponaxis=False,
-            hovertemplate="%{y}<br>%{x} entries<extra></extra>",
+            hovertemplate=f"%{{y}}<br>%{{x}} {entries_word}<extra></extra>",
         )
     )
     figure.update_layout(
         showlegend=False,
-        xaxis=dict(title="Entries", rangemode="tozero", tickformat="d"),
+        xaxis=dict(
+            title=label_text(labels, "ch_entries", "Entries"), rangemode="tozero", tickformat="d"
+        ),
         yaxis=dict(autorange="reversed"),
     )
     return chart_layout(figure, max(260, 45 * len(shown) + 100))
 
 
-# ---------------------------------------------------------------------------
-# Sentiment mix (bars): Positive, Neutral, Negative counts
-# ---------------------------------------------------------------------------
-
-
-def build_sentiment_bar(sentiment_counts):
+def build_sentiment_bar(sentiment_counts, labels=None):
     """Bar chart comparing how many entries are Positive, Neutral, and Negative."""
     by_label = {item["sentiment"]: item for item in sentiment_counts}
     ordered = [by_label[label] for label in SENTIMENT_ORDER if label in by_label]
     if not ordered:
         return None
 
+    entries_word = safe(label_text(labels, "ch_entries_lower", "entries"))
     figure = go.Figure(
         go.Bar(
-            x=[item["sentiment"] for item in ordered],
+            x=[translate_sentiment(item["sentiment"], labels) for item in ordered],
             y=[item["count"] for item in ordered],
             marker_color=[SENTIMENT_COLORS[item["sentiment"]] for item in ordered],
             text=[f"{item['count']} ({item['percent']}%)" for item in ordered],
             textposition="outside",
             cliponaxis=False,
-            hovertemplate="%{x}<br>%{y} entries<extra></extra>",
+            hovertemplate=f"%{{x}}<br>%{{y}} {entries_word}<extra></extra>",
         )
     )
     figure.update_layout(
         showlegend=False,
-        xaxis=dict(title="Sentiment"),
-        yaxis=dict(title="Entries", rangemode="tozero", tickformat="d"),
+        xaxis=dict(title=label_text(labels, "ch_sentiment", "Sentiment")),
+        yaxis=dict(title=label_text(labels, "ch_entries", "Entries"), rangemode="tozero", tickformat="d"),
     )
     return chart_layout(figure, 380)
 
