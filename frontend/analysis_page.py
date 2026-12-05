@@ -1145,32 +1145,26 @@ def render_dashboard():
     )
     screen_time_tracker.set_activity(ACTIVITY_BY_MENU.get(choice, "other"))
 
-def render_consent():
-    """The consent and saving choices, shown at the top of every page."""
-    with st.expander(
-        screen("ci_consent_title", "Consent and saving choices"), expanded=not has_consent()
-    ):
-        tick, words = st.columns([1, 20])
-        tick.checkbox("Consent", key="consent", label_visibility="collapsed")
-        words.write(
-            screen(
-                "ci_consent_agree",
-                "I understand that MoodMentor is not a diagnosis or clinical assessment, and "
-                "I agree to my text being analysed by the sentiment and emotion models.",
-            )
+    render_consent()
+
+    if choice == "Dashboard":
+        st.title(
+            localization.trf("welcome_user", "Welcome, {name}", name=user.get("full_name", ""))
         )
-        tick, words = st.columns([1, 20])
-        tick.checkbox("Save results", value=True, key="save_results", label_visibility="collapsed")
-        words.write(
-            screen(
-                "ci_consent_save",
-                "Save my results to my account history (untick to analyse without saving).",
-            )
-        )
-    if not has_consent():
-        st.info(
-            screen(
-                "ci_consent_info",
-                "Please tick the first box under 'Consent and saving choices' to start analysing text.",
-            )
-        )
+        dashboard_page.render_mood_dashboard()
+    elif choice == "Wellness Check-in":
+        render_checkin()
+    elif choice == "Model Performance":
+        model_performance_page.render_model_performance()
+    elif choice == "Wellness Goals":
+        render_goals_section()
+    elif choice == "Wellness Resources":
+        render_resources_section()
+    elif choice == "My History":
+        st.title(menu_label("My History"))
+        render_history_section()
+    elif choice == "Screen Time":
+        screen_time_page.render_screen_time()
+    else:
+        st.title(menu_label("Privacy & Data"))
+        render_privacy_section()
