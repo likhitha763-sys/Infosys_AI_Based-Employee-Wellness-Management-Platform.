@@ -255,12 +255,19 @@ def prepare_entries(raw_entries):
 # ---------------------------------------------------------------------------
 
 
-def build_report(result):
+def _plain(key, default, **values):
+    """Stand-in used when no translator is given: the English default text."""
+    return default.format(**values) if values else default
+
+
+def build_report(result, say=None):
     """Write a plain-language explanation of one result.
 
     Returns a list of sentences. The label itself always comes from the backend;
-    this only describes it.
+    this only describes it. say(key, default) looks the sentence up in the user's
+    language. Without it, the English default is used.
     """
+    say = say or _plain
     label = result["sentiment"]
     strength = abs(result["compound_score"])
 
@@ -273,34 +280,53 @@ def build_report(result):
 
     if label == "Neutral":
         lines = [
-            "The overall tone of this text is neutral. It contains little "
-            "emotional wording, or the positive and negative wording roughly "
-            "balance out."
+            say(
+                "rep_neutral_main",
+                "The overall tone of this text is neutral. It contains little "
+                "emotional wording, or the positive and negative wording roughly "
+                "balance out.",
+            )
         ]
         if strength >= 0.03:
             lines.append(
-                "The score is close to the edge of the neutral range, so a small "
-                "change in wording could tip it either way."
+                say(
+                    "rep_neutral_edge",
+                    "The score is close to the edge of the neutral range, so a small "
+                    "change in wording could tip it either way.",
+                )
             )
     else:
-        lines = [f"The overall tone of this text leans {level} {label.lower()}."]
+        lines = [
+            say(
+                f"rep_lean_{level}_{label.lower()}",
+                f"The overall tone of this text leans {level} {label.lower()}.",
+            )
+        ]
         if strength < 0.15:
             lines.append(
-                "The score is close to the neutral range, so this is only a weak signal."
+                say(
+                    "rep_weak",
+                    "The score is close to the neutral range, so this is only a weak signal.",
+                )
             )
 
     if result["positive_score"] >= 0.15 and result["negative_score"] >= 0.15:
         lines.append(
-            "The text contains both positive and negative wording, so the "
-            "feelings in it may be mixed."
+            say(
+                "rep_mixed",
+                "The text contains both positive and negative wording, so the "
+                "feelings in it may be mixed.",
+            )
         )
     if not result["processed_text"].strip():
         lines.append(
-            "The text contains very little ordinary wording (for example only "
-            "symbols or numbers), so treat this result with extra caution."
+            say(
+                "rep_empty",
+                "The text contains very little ordinary wording (for example only "
+                "symbols or numbers), so treat this result with extra caution.",
+            )
         )
     return lines
-
 
 # ---------------------------------------------------------------------------
 # Emotion display helpers (text and tables only; no screen code)
@@ -322,42 +348,58 @@ def confidence_text(result):
     return "—" if confidence is None else f"{confidence:.0%}"
 
 
-def emotion_explanation(result):
+def emotion_explanation(result, say=None, labels=None):
     """A plain-language sentence about the emotion result."""
+    say = say or _plain
     emotion = result.get("predicted_emotion")
     if emotion is None:
-        return result.get("emotion_note") or (
+        return result.get("emotion_note") or say(
+            "rp_expl_none",
             "No emotion was saved for this entry. Entries analyzed before "
-            "emotion detection was added do not have one."
+            "emotion detection was added do not have one.",
         )
     if emotion == "no_clear_emotion":
-        return "The emotion model was not confident about any single emotion for this text."
-    if emotion == "neutral":
-        return (
-            "The emotion model found no strong emotion in this text. "
-            "This is a separate result from the sentiment above."
+        return say(
+            "rp_expl_unclear",
+            "The emotion model was not confident about any single emotion for this text.",
         )
-    return (
-        f"The emotion model's best guess for this text is {result.get('emotion_name')}. "
+    if emotion == "neutral":
+        return say(
+            "rp_expl_neutral",
+            "The emotion model found no strong emotion in this text. "
+            "This is a separate result from the sentiment above.",
+        )
+    return say(
+        "rp_expl_guess",
+        "The emotion model's best guess for this text is {name}. "
         "This is separate from the sentiment above, and the model can be wrong, "
-        "especially on short or unusual text."
+        "especially on short or unusual text.",
+        name=charts.translate_emotion_name(result.get("emotion_name"), labels),
     )
 
 
-def top_emotions_text(result):
+def top_emotions_text(result, say=None, labels=None):
     """The model's top scores as one line, or None when they are not available."""
+    say = say or _plain
     top = result.get("top_emotions")
     if not top:
         return None
-    scores = ", ".join(f"{item['emotion']} {item['score']:.2f}" for item in top)
-    return f"Top model scores: {scores}"
-def engine_text(result):
+    names = [readable_label(item["emotion"], labels) if labels else item["emotion"] for item in top]
+    scores = ", ".join(f"{name} {item['score']:.2f}" for name, item in zip(names, top))
+    return say("rp_top_scores", "Top model scores: {scores}", scores=scores)
+
+
+def engine_text(result, say=None):
     """Which emotion engine produced this result, in words (None if unknown)."""
+    say = say or _plain
     engine = result.get("emotion_engine")
     if engine == "finetuned":
-        return "Engine: fine-tuned BERT (MoodMentor, trained on GoEmotions)"
+        return say(
+            "rp_engine_finetuned",
+            "Engine: fine-tuned BERT (MoodMentor, trained on GoEmotions)",
+        )
     if engine == "pretrained":
-        return "Engine: pretrained RoBERTa (GoEmotions)"
+        return say("rp_engine_pretrained", "Engine: pretrained RoBERTa (GoEmotions)")
     return None
 
 
@@ -367,45 +409,70 @@ def detected_emotions(result):
     return [item for item in top if item["score"] >= FINETUNED_THRESHOLD]
 
 
+def readable_label(label, labels=None):
+    """A model label such as 'sadness' as the user should read it."""
+    plain = str(label).replace("_", " ")
+    if not labels:
+        return plain
+    key = "emo_happiness" if label == "joy" else "emo_" + str(label)
+    return charts.label_text(labels, key, plain)
+
+
 def render_comparison(result):
     """Show the VADER baseline and the emotion model side by side for one text."""
     top = result.get("top_emotions")
     if not top:
         return
+    labels = active_labels()
 
-    st.markdown("#### Baseline vs transformer")
+    st.markdown("#### " + screen("cmp_title", "Baseline vs transformer"))
     left, right = st.columns(2)
 
     with left:
-        st.markdown("**Baseline: VADER**")
+        st.markdown("**" + screen("cmp_vader_title", "Baseline: VADER") + "**")
         st.write(
-            f"One label for the whole text: **{result['sentiment']}** "
-            f"(compound {result['compound_score']:+.2f})."
+            screen(
+                "cmp_vader_line",
+                "One label for the whole text: **{label}** (compound {score}).",
+                label=charts.translate_sentiment(result["sentiment"], labels),
+                score=f"{result['compound_score']:+.2f}",
+            )
         )
-        st.caption("VADER counts positive and negative words. It cannot name individual emotions.")
+        st.caption(
+            screen(
+                "cmp_vader_note",
+                "VADER counts positive and negative words. It cannot name individual emotions.",
+            )
+        )
 
     with right:
-        st.markdown("**Transformer: emotion model**")
-        engine = engine_text(result)
+        st.markdown("**" + screen("cmp_model_title", "Transformer: emotion model") + "**")
+        engine = engine_text(result, screen)
         if engine:
             st.caption(engine)
         if result.get("emotion_engine") == "finetuned":
             found = detected_emotions(result)
             if found:
-                names = ", ".join(item["emotion"].replace("_", " ") for item in found)
-                st.write(f"Emotions found: **{names}**")
+                names = ", ".join(readable_label(item["emotion"], labels) for item in found)
+                st.write(screen("cmp_found", "Emotions found: **{names}**", names=names))
             else:
                 st.write(
-                    f"No emotion reached the {FINETUNED_THRESHOLD:.0%} confidence threshold, "
-                    "so the model is unsure. Its closest guesses are below."
+                    screen(
+                        "cmp_none",
+                        "No emotion reached the {threshold} confidence threshold, "
+                        "so the model is unsure. Its closest guesses are below.",
+                        threshold=f"{FINETUNED_THRESHOLD:.0%}",
+                    )
                 )
         else:
-            st.write(f"Best guess: **{emotion_text(result)}**")
+            st.write(
+                screen("cmp_guess", "Best guess: **{emotion}**", emotion=emotion_text(result, labels))
+            )
         for item in top:
-            label = item["emotion"].replace("_", " ")
+            label = readable_label(item["emotion"], labels)
             score = min(max(float(item["score"]), 0.0), 1.0)
             st.progress(score, text=f"{label}: {score:.0%}")
-        st.caption("Only the top 3 scores are shown.")
+        st.caption(screen("cmp_top3", "Only the top 3 scores are shown."))
 
     note = result.get("emotion_note")
     if note and result.get("predicted_emotion"):
@@ -586,29 +653,38 @@ def render_result(result, key_prefix="single"):
     columns[3].metric(screen("sent_neutral", "Neutral"), f"{result['neutral_score']:.3f}")
     columns[4].metric(screen("sent_negative", "Negative"), f"{result['negative_score']:.3f}")
 
-    for line in build_report(result):
+    for line in build_report(result, screen):
         st.write(line)
     st.caption(
-        "The compound score summarizes the whole text from -1 (most negative) to "
-        "+1 (most positive). Scores of +0.05 or higher count as positive and "
-        "-0.05 or lower as negative. The positive, neutral, and negative scores "
-        "show the share of the text in each category and add up to about 1."
+        screen(
+            "rp_compound_caption",
+            "The compound score summarizes the whole text from -1 (most negative) to "
+            "+1 (most positive). Scores of +0.05 or higher count as positive and "
+            "-0.05 or lower as negative. The positive, neutral, and negative scores "
+            "show the share of the text in each category and add up to about 1.",
+        )
     )
 
     st.markdown("#### " + screen("ci_emotion_title", "Detected emotion"))
     st.caption(
-        "The emotion comes from a separate model and is different from the sentiment "
-        "above. It works best on English text."
+        screen(
+            "rp_emotion_caption",
+            "The emotion comes from a separate model and is different from the sentiment "
+            "above. It works best on English text.",
+        )
     )
     emotion_columns = st.columns(3)
     emotion_columns[0].metric(screen("ch_emotion", "Emotion"), emotion_text(result, labels))
     emotion_columns[1].metric(
         screen("ci_m_confidence", "Model confidence"),
         confidence_text(result),
-        help="How strongly the model favors this emotion. It is not a guarantee that the emotion is correct.",
+        help=screen(
+            "rp_confidence_help",
+            "How strongly the model favors this emotion. It is not a guarantee that the emotion is correct.",
+        ),
     )
-    st.write(emotion_explanation(result))
-    scores = top_emotions_text(result)
+    st.write(emotion_explanation(result, screen, labels))
+    scores = top_emotions_text(result, screen, labels)
     if scores:
         st.caption(scores)
     render_comparison(result)
