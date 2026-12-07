@@ -1,4 +1,4 @@
-MoodMentor Milestone 3 demonstration run, 2026-12-05 21:57
+MoodMentor Milestone 3 demonstration run, 2026-12-06 09:49
 Database: throwaway in-memory database (moodmentor.db is not used)
 
 ========================================================================
@@ -80,7 +80,7 @@ DEMO STEP 7: Daily screen time is recorded (real time, about 6 seconds)
 ========================================================================
 PASS  tracking is off until the user opts in   [{'enabled': False, 'consent_at': None}]
 PASS  without consent nothing is tracked   [{'tracking': False}]
-PASS  the user opts in   [{'enabled': True, 'consent_at': '2026-12-05T16:27:47.074821'}]
+PASS  the user opts in   [{'enabled': True, 'consent_at': '2026-12-06T04:20:14.804255'}]
       ... using the journal for 3 seconds
       ... viewing recommendations for 2 seconds
 PASS  a heartbeat while opted in is counted   [{'tracking': True, 'today_seconds': 5}]
@@ -91,7 +91,7 @@ DEMO STEP 8: The dashboard shows daily usage, emotions and history
 ========================================================================
 PASS  today's total is about 5 seconds   [5]
 PASS  journal time and recommendation time are both recorded   [{'journal': 3, 'recommendations': 2}]
-      today: 2026-12-05: 0 h 0 min (5 s)
+      today: 2026-12-06: 0 h 0 min (5 s)
       by activity (seconds): {'journal': 3, 'recommendations': 2}
 PASS  the dashboard counts the 3 saved entries   [3]
 PASS  the sentiment counts add up to 3
