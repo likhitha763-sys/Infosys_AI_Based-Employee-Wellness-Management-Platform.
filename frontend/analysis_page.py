@@ -1227,6 +1227,7 @@ def render_dashboard():
         st.title(
             localization.trf("welcome_user", "Welcome, {name}", name=user.get("full_name", ""))
         )
+        dashboard_page.render_mood_dashboard()
     elif choice == "Wellness Check-in":
         render_checkin()
     elif choice == "Model Performance":
@@ -1243,4 +1244,3 @@ def render_dashboard():
     else:
         st.title(menu_label("Privacy & Data"))
         render_privacy_section()
-    dashboard_page.render_mood_dashboard()
