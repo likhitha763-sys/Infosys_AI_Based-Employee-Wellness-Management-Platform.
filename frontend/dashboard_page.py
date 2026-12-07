@@ -50,7 +50,6 @@ def format_average(value):
 
 def describe_sentiment_leaders(labels, tie_text="tie", names=None):
     """Text for the most common sentiment (more than one label means a tie).
-
     names optionally maps "Positive" and so on to the words shown to the user.
     """
     if not labels:
@@ -373,6 +372,7 @@ def render_mood_dashboard():
             )
 
     st.markdown("#### " + tr("dash_emotions_title", "Emotions detected"))
+    
     render_emotion_cards(charts.filter_emotions(data["emotion_counts"], include, labels))
 
     st.markdown("#### " + tr("dash_recent_title", "Recent journal entries"))
