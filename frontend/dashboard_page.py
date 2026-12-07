@@ -211,7 +211,8 @@ def render_emotion_cards(emotion_counts, labels=None):
         with column:
             with st.container(border=True):
                 st.markdown(f"### {item['emoji']}")
-                st.write(f"**{item['name'], labels}**")
+                name = charts.translate_emotion_name(item["name"], labels)
+                st.write(f"**{name}**")
                 st.caption(f"{item['count']} {one if item['count'] == 1 else many}")
                 
 def render_recommendation_stats(token):
