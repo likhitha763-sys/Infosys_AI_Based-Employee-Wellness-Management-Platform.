@@ -372,8 +372,7 @@ def render_mood_dashboard():
             )
 
     st.markdown("#### " + tr("dash_emotions_title", "Emotions detected"))
-    render_emotion_cards(charts.filter_emotions(data["emotion_counts"], include, labels))
-
+    render_emotion_cards(charts.filter_emotions(data["emotion_counts"], include), labels)
     st.markdown("#### " + tr("dash_recent_title", "Recent journal entries"))
     columns = {
         "date": tr("dash_col_date", "Date"),
