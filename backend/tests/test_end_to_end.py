@@ -144,3 +144,101 @@ def test_app_recovers_after_an_empty_entry(client, headers):
 
     assert response.status_code == 200
     assert history_total(client, headers) == 1
+    
+# --- recommendations: the last link of the journey --------------------------
+
+
+def recommend_for(client, headers, analysed):
+    """Ask for suggestions using the emotion the analysis found."""
+    scores = {analysed["predicted_emotion"]: analysed["emotion_confidence"]}
+    return client.post("/api/recommend", json={"scores": scores}, headers=headers)
+
+
+def test_sad_entry_leads_to_sadness_suggestions(client, headers):
+    analysed = client.post("/api/analyze", json={"text": SAD}, headers=headers).json()
+
+    response = recommend_for(client, headers, analysed)
+    data = response.json()
+
+    assert response.status_code == 200
+    assert 1 <= len(data["recommendations"]) <= 4
+    assert data["recommendations"][0]["category"] == "sadness"
+    ids = [tip["id"] for tip in data["recommendations"]]
+    assert len(ids) == len(set(ids))  # no tip appears twice
+    assert data["language"] == "en"
+
+
+def test_full_journey_from_text_to_accepted_tip(client, headers):
+    analysed = client.post("/api/analyze", json={"text": SAD}, headers=headers).json()
+    tips = recommend_for(client, headers, analysed).json()["recommendations"]
+    tip_id = tips[0]["id"]
+    entry_id = analysed["analysis_id"]
+
+    saved = client.post(
+        "/api/recommend/feedback",
+        json={"analysis_id": entry_id, "tip_id": tip_id, "decision": "accepted"},
+        headers=headers,
+    )
+    choices = client.get(f"/api/recommend/feedback/{entry_id}", headers=headers).json()
+    stats = client.get("/api/recommend/stats", headers=headers).json()
+
+    assert saved.status_code == 200
+    assert choices["choices"] == {tip_id: "accepted"}
+    assert stats["accepted"] == 1
+    assert stats["rejected"] == 0
+
+
+@pytest.mark.parametrize(
+    "score, expect_tips",
+    [(0.49, False), (0.50, True)],
+)
+def test_suggestion_threshold_is_0_50(client, headers, score, expect_tips):
+    response = client.post(
+        "/api/recommend", json={"scores": {"sadness": score}}, headers=headers
+    )
+    data = response.json()
+
+    assert response.status_code == 200
+    assert bool(data["recommendations"]) is expect_tips
+    if not expect_tips:
+        assert data["message"]  # a supportive message is shown instead of tips
+
+
+def test_impossible_score_is_rejected(client, headers):
+    response = client.post(
+        "/api/recommend", json={"scores": {"sadness": 1.5}}, headers=headers
+    )
+
+    assert response.status_code == 422
+
+
+def test_unknown_tip_is_refused(client, headers):
+    analysed = client.post("/api/analyze", json={"text": SAD}, headers=headers).json()
+
+    response = client.post(
+        "/api/recommend/feedback",
+        json={"analysis_id": analysed["analysis_id"], "tip_id": "no_such_tip", "decision": "accepted"},
+        headers=headers,
+    )
+
+    assert response.status_code == 400
+
+
+def test_other_user_cannot_answer_my_entry(client, headers):
+    mine = client.post("/api/analyze", json={"text": SAD}, headers=headers).json()
+    tip_id = recommend_for(client, headers, mine).json()["recommendations"][0]["id"]
+
+    body = {"full_name": "Other", "email": "other@example.com", "password": PASSWORD}
+    client.post("/api/auth/register", json=body)
+    login = client.post(
+        "/api/auth/login", json={"email": body["email"], "password": PASSWORD}
+    )
+    other = {"Authorization": "Bearer " + login.json()["access_token"]}
+
+    response = client.post(
+        "/api/recommend/feedback",
+        json={"analysis_id": mine["analysis_id"], "tip_id": tip_id, "decision": "accepted"},
+        headers=other,
+    )
+
+    assert response.status_code == 404
