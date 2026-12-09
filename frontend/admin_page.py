@@ -5,18 +5,62 @@ import streamlit as st
 
 import api_client
 
+# --- Colours: change the hex codes here and the whole page follows -----------
+ORANGE = "#FF9900"      # main accent (headings underline, charts)
+NAVY = "#232F3E"        # dark blue (numbers, card border)
+LIGHT_GREY = "#F2F3F3"  # card background
+GREEN = "#2E7D32"       # accepted suggestions
+RED = "#C62828"         # rejected suggestions
 
-def show_counts(title, counts):
-    """A small bar chart for a {label: number} dictionary."""
+CHART_COLORS = {
+    "sentiment": NAVY,
+    "emotion": ORANGE,
+    "language": "#5B7C99",
+}
+
+STYLE = f"""
+<style>
+[data-testid="stMetric"] {{
+    background-color: {LIGHT_GREY};
+    border-left: 6px solid {ORANGE};
+    border-radius: 8px;
+    padding: 12px 16px;
+}}
+[data-testid="stMetric"] label, [data-testid="stMetric"] p {{
+    color: {NAVY};
+}}
+[data-testid="stMetricValue"] {{
+    color: {NAVY};
+    font-weight: 700;
+}}
+</style>
+"""
+
+
+def show_counts(title, counts, color):
+    """A bar chart for a {label: number} dictionary, in one colour."""
     st.subheader(title)
     if not counts:
         st.caption("No data yet.")
         return
-    st.bar_chart(pd.Series(counts).sort_values(ascending=False))
+    st.bar_chart(pd.Series(counts).sort_values(ascending=False), color=color)
+
+
+def show_choices(accepted, rejected):
+    """Accepted and rejected suggestions side by side, in two colours."""
+    st.subheader("Suggestion choices")
+    if accepted + rejected == 0:
+        st.caption("No data yet.")
+        return
+    table = pd.DataFrame(
+        {"accepted": [accepted], "rejected": [rejected]}, index=["Choices"]
+    )
+    st.bar_chart(table, color=[GREEN, RED])
 
 
 def render_admin():
     token = st.session_state["token"]
+    st.markdown(STYLE, unsafe_allow_html=True)
     st.title("Admin dashboard")
     st.info(
         "This page shows totals only. It never shows anyone's journal text, "
@@ -48,14 +92,11 @@ def render_admin():
 
     left, right = st.columns(2)
     with left:
-        show_counts("Entries by sentiment", analyses["by_sentiment"])
-        show_counts("Users by language", users["by_language"])
+        show_counts("Entries by sentiment", analyses["by_sentiment"], CHART_COLORS["sentiment"])
+        show_counts("Users by language", users["by_language"], CHART_COLORS["language"])
     with right:
-        show_counts("Entries by detected emotion", analyses["by_emotion"])
-        show_counts(
-            "Suggestion choices",
-            {"accepted": suggestions["accepted"], "rejected": suggestions["rejected"]},
-        )
+        show_counts("Entries by detected emotion", analyses["by_emotion"], CHART_COLORS["emotion"])
+        show_choices(suggestions["accepted"], suggestions["rejected"])
 
     st.caption(
         "With only a few users, small counts can point to one person. "
