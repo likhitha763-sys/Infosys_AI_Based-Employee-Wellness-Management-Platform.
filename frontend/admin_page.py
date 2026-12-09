@@ -1,28 +1,46 @@
 """Admin page: app-wide totals only. No journal text and no per-user details."""
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
 import api_client
 
-# --- Colours: change the hex codes here and the whole page follows -----------
-ORANGE = "#FF9900"      # main accent (headings underline, charts)
-NAVY = "#232F3E"        # dark blue (numbers, card border)
-LIGHT_GREY = "#F2F3F3"  # card background
-GREEN = "#2E7D32"       # accepted suggestions
-RED = "#C62828"         # rejected suggestions
+# --- Colours: change the hex codes here and the page follows -----------------
+CARD_ACCENT = "#FF9900"  # orange edge on the number cards
+NAVY = "#232F3E"         # dark blue text
+LIGHT_GREY = "#F2F3F3"   # card background
+GREEN = "#2E7D32"        # accepted suggestions
+RED = "#C62828"          # rejected suggestions
+STEEL = "#5B7C99"        # users-by-language chart
+NEUTRAL_GREY = "#BAB0AC"
 
-CHART_COLORS = {
-    "sentiment": NAVY,
-    "emotion": ORANGE,
-    "language": "#5B7C99",
+# Sentiment: blue, orange, yellow
+SENTIMENT_COLORS = {
+    "Positive": "#4C78A8",  # blue
+    "Negative": "#F58518",  # orange
+    "Neutral": "#EECA3B",   # yellow
 }
+
+# Emotions: same colours as the legend in your dashboard chart
+EMOTION_COLORS = {
+    "Happiness": "#4C78A8",      # blue
+    "Sadness": "#F58518",        # orange
+    "Confusion": "#54A24B",      # green
+    "Disappointment": "#E45756", # red
+    "Excitement": "#72B7B2",     # teal
+    "Anger": "#EECA3B",          # yellow
+    "Love": "#B279A2",           # purple-pink
+    "Unknown": NEUTRAL_GREY,
+}
+# Emotions that have no colour above get one of these, in order.
+EMOTION_FALLBACKS = ["#FF9DA6", "#9D755D", "#79706E", "#D67195", "#8CD17D"]
 
 STYLE = f"""
 <style>
 [data-testid="stMetric"] {{
     background-color: {LIGHT_GREY};
-    border-left: 6px solid {ORANGE};
+    border-left: 6px solid {CARD_ACCENT};
     border-radius: 8px;
     padding: 12px 16px;
 }}
@@ -37,8 +55,48 @@ STYLE = f"""
 """
 
 
+def display_emotion(label):
+    """The name shown on the dashboard: the model's 'joy' is shown as Happiness."""
+    return "Happiness" if label == "joy" else label.capitalize()
+
+
+def coloured_bars(counts, colors, fallback_colors=()):
+    """A bar chart where every label has its own colour, with a legend."""
+    labels = sorted(counts, key=counts.get, reverse=True)
+    spare = iter(fallback_colors)
+    palette = [colors.get(label) or next(spare, NEUTRAL_GREY) for label in labels]
+    data = pd.DataFrame({"label": labels, "count": [counts[label] for label in labels]})
+    chart = (
+        alt.Chart(data)
+        .mark_bar()
+        .encode(
+            x=alt.X("label:N", sort=labels, title=None, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("count:Q", title=None, axis=alt.Axis(tickMinStep=1)),
+            color=alt.Color(
+                "label:N",
+                scale=alt.Scale(domain=labels, range=palette),
+                legend=alt.Legend(title=None),
+            ),
+            tooltip=[
+                alt.Tooltip("label:N", title="Name"),
+                alt.Tooltip("count:Q", title="Entries"),
+            ],
+        )
+        .properties(height=260)
+    )
+    st.altair_chart(chart)
+
+
+def show_coloured(title, counts, colors, fallback_colors=()):
+    st.subheader(title)
+    if not counts:
+        st.caption("No data yet.")
+        return
+    coloured_bars(counts, colors, fallback_colors)
+
+
 def show_counts(title, counts, color):
-    """A bar chart for a {label: number} dictionary, in one colour."""
+    """A one-colour bar chart for a {label: number} dictionary."""
     st.subheader(title)
     if not counts:
         st.caption("No data yet.")
@@ -90,12 +148,16 @@ def render_admin():
     columns[3].metric("Screen-time consent", f"{users['screen_time_consent_percent']}%")
     st.caption(f"Generated at {stats['generated_at']}")
 
+    emotions = {
+        display_emotion(label): count for label, count in analyses["by_emotion"].items()
+    }
+
     left, right = st.columns(2)
     with left:
-        show_counts("Entries by sentiment", analyses["by_sentiment"], CHART_COLORS["sentiment"])
-        show_counts("Users by language", users["by_language"], CHART_COLORS["language"])
+        show_coloured("Entries by sentiment", analyses["by_sentiment"], SENTIMENT_COLORS)
+        show_counts("Users by language", users["by_language"], STEEL)
     with right:
-        show_counts("Entries by detected emotion", analyses["by_emotion"], CHART_COLORS["emotion"])
+        show_coloured("Entries by detected emotion", emotions, EMOTION_COLORS, EMOTION_FALLBACKS)
         show_choices(suggestions["accepted"], suggestions["rejected"])
 
     st.caption(
