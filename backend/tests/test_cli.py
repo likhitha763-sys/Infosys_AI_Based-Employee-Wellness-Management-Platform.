@@ -86,3 +86,41 @@ def test_analyze_writes_a_csv_with_emotions(tmp_path, monkeypatch):
     assert [row["emotion"] for row in rows] == ["joy", "sadness"]
     assert [row["sentiment"] for row in rows] == ["Positive", "Negative"]
     assert list(rows[0]) == cli.OUTPUT_COLUMNS
+    
+# --- first-time setup -------------------------------------------------------
+
+
+def test_missing_language_resources_give_a_setup_hint(tmp_path, monkeypatch, capsys):
+    from backend.app import sentiment
+
+    def missing(texts):
+        raise sentiment.NLPResourceError("spaCy model 'en_core_web_sm' is missing.")
+
+    monkeypatch.setattr(sentiment, "analyze_batch", missing)
+    source = write(tmp_path, "entries.txt", "I am happy\n")
+
+    code = cli.main(["analyze", str(source)])
+
+    assert code == 1
+    assert "moodmentor setup" in capsys.readouterr().err
+
+
+def test_setup_downloads_the_language_resources(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cli.subprocess, "call", lambda command: calls.append(command) or 0)
+
+    code = cli.main(["setup"])
+
+    joined = [" ".join(command) for command in calls]
+    assert code == 0
+    assert any("spacy download en_core_web_sm" in text for text in joined)
+    assert any("nltk.downloader stopwords punkt_tab" in text for text in joined)
+
+
+def test_setup_failure_gives_a_message(monkeypatch, capsys):
+    monkeypatch.setattr(cli.subprocess, "call", lambda command: 1)
+
+    code = cli.main(["setup"])
+
+    assert code == 1
+    assert "internet" in capsys.readouterr().err

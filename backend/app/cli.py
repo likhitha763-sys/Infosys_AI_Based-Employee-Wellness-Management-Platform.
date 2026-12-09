@@ -28,6 +28,9 @@ URGENT_NOTE = (
 
 class InputFileError(Exception):
     """The input file cannot be used. The message is safe to show to the user."""
+    
+class SetupError(Exception):
+    """A first-time setup step is missing or failed. The message is safe to show."""
 
 
 def read_csv_entries(path):
@@ -73,7 +76,7 @@ def analyze_entries(entries):
     """Sentiment, emotion and safety flag for each entry (English text only)."""
     from .emotion import attach_emotions
     from .safety import check_urgent
-    from .sentiment import analyze_batch
+    from .sentiment import NLPResourceError, analyze_batch
     from .translation import detect_language
 
     for position, text in enumerate(entries, start=1):
@@ -84,8 +87,16 @@ def analyze_entries(entries):
             )
 
     results = []
-    for start in range(0, len(entries), MAX_BATCH):
-        results.extend(attach_emotions(analyze_batch(entries[start : start + MAX_BATCH])))
+    try:
+        for start in range(0, len(entries), MAX_BATCH):
+            results.extend(
+                attach_emotions(analyze_batch(entries[start : start + MAX_BATCH]))
+            )
+    except NLPResourceError:
+        raise SetupError(
+            "The language resources are not installed yet. "
+            "Run this once (needs internet), then try again:  moodmentor setup"
+        )
     for item in results:
         item["safety_alert"] = bool(check_urgent(item["original_text"]))
     return results
@@ -159,6 +170,20 @@ def run_ui(args):
                "--server.port", str(args.port)]
     return subprocess.call(command)
 
+def run_setup(args):
+    """Download the language resources that pip cannot install."""
+    steps = [
+        ("spaCy English model", [sys.executable, "-m", "spacy", "download", "en_core_web_sm"]),
+        ("NLTK data", [sys.executable, "-m", "nltk.downloader", "stopwords", "punkt_tab"]),
+    ]
+    for label, command in steps:
+        print(f"Installing the {label}...")
+        if subprocess.call(command) != 0:
+            raise SetupError(
+                f"Could not install the {label}. Check your internet connection and try again."
+            )
+    print("Setup finished. You can now run: moodmentor analyze <file>")
+    return 0
 
 def get_version():
     try:
@@ -189,6 +214,10 @@ def build_parser():
     ui = commands.add_parser("ui", help="start the web app")
     ui.add_argument("--port", type=int, default=8501)
     ui.set_defaults(handler=run_ui)
+    setup = commands.add_parser(
+        "setup", help="first-time setup: download the language resources (needs internet)"
+    )
+    setup.set_defaults(handler=run_setup)
     return parser
 
 
@@ -196,7 +225,7 @@ def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         return args.handler(args)
-    except InputFileError as error:
+    except (InputFileError, SetupError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
