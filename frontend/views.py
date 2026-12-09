@@ -62,8 +62,6 @@ def render_sidebar(logged_in):
         st.header("MoodMentor")
         localization.render_language_selector()
 
-        if user.get("is_admin"):
-               st.button("Admin", key="side_admin", on_click=go_to, args=("admin",))
         if logged_in:
             user = st.session_state.get("user", {})
             st.text(f"Signed in as {user.get('full_name', '')}")
@@ -71,6 +69,8 @@ def render_sidebar(logged_in):
                 localization.t("nav_dashboard"), key="side_home",
                 on_click=go_to, args=("home",),
             )
+            if user.get("is_admin"):
+                st.button("Admin", key="side_admin", on_click=go_to, args=("admin",))
             st.button(localization.t("btn_logout"), key="side_logout", on_click=log_out)
         else:
             st.button("Home", key="side_landing", on_click=go_to, args=("landing",))
@@ -82,13 +82,6 @@ def render_sidebar(logged_in):
                 localization.t("btn_register"), key="side_register",
                 on_click=go_to, args=("register",),
             )
-        
-
-        st.divider()
-        st.caption(localization.t("disclaimer"))
-        st.divider()
-        if not api_client.backend_is_online():
-            st.warning("MoodMentor cannot reach its service right now. Please try again in a moment.")
 
 
 # ---------------------------------------------------------------------------
