@@ -31,7 +31,7 @@ EMOTION_COLORS = {
     "Excitement": "#72B7B2",     # teal
     "Anger": "#EECA3B",          # yellow
     "Love": "#B279A2",           # purple-pink
-    "Unknown": NEUTRAL_GREY,
+    "Netural": NEUTRAL_GREY,
 }
 # Emotions that have no colour above get one of these, in order.
 EMOTION_FALLBACKS = ["#FF9DA6", "#9D755D", "#79706E", "#D67195", "#8CD17D"]
