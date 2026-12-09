@@ -34,6 +34,10 @@ class User(Base):
     screen_time_consent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+        # Milestone 4: admin role. It is never set through the API.
+    is_admin: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0"
+    )
     
     analyses: Mapped[list["Analysis"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
@@ -147,3 +151,14 @@ class RecommendationFeedback(Base):
     language: Mapped[str | None] = mapped_column(String(5), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    
+class AuditLog(Base):
+    """A record of one admin action. It never stores journal text."""
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    action: Mapped[str] = mapped_column(String(50))
+    detail: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

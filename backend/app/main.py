@@ -192,26 +192,41 @@ def run_analysis(function, *arguments):
             detail="Something went wrong while analyzing the text. Please try again.",
         )
 
+URGENT_HELP_TEXT = (
+    " If you are in immediate danger, call 112 (India) now. You can also talk to "
+    "someone free of charge at any hour: Tele-MANAS on 14416 or 1-800-891-4416."
+)
+
+
+def translation_failure(status_code, detail, text):
+    """An HTTP error for a failed translation.
+
+    If the text may signal an urgent risk, the help numbers are added, so a person
+    in crisis is never left with only an error message.
+    """
+    if check_urgent(text):
+        detail = detail + URGENT_HELP_TEXT
+    return HTTPException(status_code=status_code, detail=detail)
+
+
 def run_translation(text, preferred_language):
     """Translate non-English text and turn its errors into HTTP errors."""
     try:
         return prepare_text(text, preferred_language)
     except UnsupportedTextError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise translation_failure(400, str(exc), text)
     except TranslationUnavailableError as exc:
         logger.error("Translation unavailable: %s", exc)
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise translation_failure(503, str(exc), text)
     except TranslationError as exc:
         logger.error("Translation failed: %s", exc)
-        raise HTTPException(
-            status_code=500,
-            detail="The text could not be translated. Please try again.",
+        raise translation_failure(
+            500, "The text could not be translated. Please try again.", text
         )
     except Exception:
         logger.exception("Unexpected error while translating text")
-        raise HTTPException(
-            status_code=500,
-            detail="Something went wrong while translating the text. Please try again.",
+        raise translation_failure(
+            500, "Something went wrong while translating the text. Please try again.", text
         )
 
 
