@@ -141,11 +141,20 @@ def render_admin():
     analyses = stats["analyses"]
     suggestions = stats["suggestions"]
 
-    columns = st.columns(4)
-    columns[0].metric("Registered users", users["total"])
-    columns[1].metric("New in last 7 days", users["new_last_7_days"])
-    columns[2].metric("Saved analyses", analyses["total"])
-    columns[3].metric("Screen-time consent", f"{users['screen_time_consent_percent']}%")
+    first_row = st.columns(4)
+    first_row[0].metric("Registered users", users["total"])
+    first_row[1].metric("Users with saved entries", users["with_saved_entries"])
+    first_row[2].metric("Active, last 7 days", users["active_last_7_days"])
+    first_row[3].metric("Active, last 30 days", users["active_last_30_days"])
+
+    second_row = st.columns(4)
+    second_row[0].metric("New accounts, last 7 days", users["new_last_7_days"])
+    second_row[1].metric("Saved analyses", analyses["total"])
+    second_row[2].metric("Screen-time consent", f"{users['screen_time_consent_percent']}%")
+    st.caption(
+        "Active means the person saved at least one entry in that period. "
+        "Logins and entries analysed without saving are not counted."
+    )    
     st.caption(f"Generated at {stats['generated_at']}")
 
     emotions = {
