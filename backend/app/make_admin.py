@@ -31,15 +31,16 @@ def main():
     db = SessionLocal()
     try:
         user = set_admin(db, args.email, make_admin=not args.remove)
+        email = user.email if user else None  # read it before the session closes
     finally:
         db.close()
 
-    if user is None:
+    if email is None:
         print(f"No account found for {args.email}. Register it in the app first.")
     elif args.remove:
-        print(f"{user.email} is no longer an admin.")
+        print(f"{email} is no longer an admin.")
     else:
-        print(f"{user.email} is now an admin.")
+        print(f"{email} is now an admin.")
 
 
 if __name__ == "__main__":
