@@ -62,6 +62,8 @@ def render_sidebar(logged_in):
         st.header("MoodMentor")
         localization.render_language_selector()
 
+        if user.get("is_admin"):
+               st.button("Admin", key="side_admin", on_click=go_to, args=("admin",))
         if logged_in:
             user = st.session_state.get("user", {})
             st.text(f"Signed in as {user.get('full_name', '')}")

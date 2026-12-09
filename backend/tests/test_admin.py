@@ -167,3 +167,9 @@ def test_refused_request_is_not_audited(client, session_factory):
     db.close()
 
     assert count == 0
+    
+def test_me_reports_the_admin_flag(client, session_factory):
+    admin = admin_headers(client, session_factory)
+    user = login_headers(client, "user@example.com")
+    assert client.get("/api/auth/me", headers=admin).json()["is_admin"] is True
+    assert client.get("/api/auth/me", headers=user).json()["is_admin"] is False

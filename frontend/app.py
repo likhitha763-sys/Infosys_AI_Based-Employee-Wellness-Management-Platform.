@@ -10,6 +10,7 @@ import streamlit as st
 
 import analysis_page
 import api_client
+import admin_page
 import views
 import screen_time_page
 import screen_time_tracker
@@ -22,15 +23,18 @@ PAGES = {
     "login": views.render_login,
     "home": analysis_page.render_dashboard,
     "screen_time": screen_time_page.render_screen_time,
+    "admin": admin_page.render_admin,
 }
 
 
-def choose_page(requested, logged_in):
+def choose_page(requested, logged_in, is_admin=False):
     """Decide which page to show. Logged-out visitors cannot see the dashboard."""
     if requested not in PAGES:
         return "landing"
-    if requested in ("home", "screen_time") and not logged_in:
+    if requested in ("home", "screen_time", "admin") and not logged_in:
         return "login"
+    if requested == "admin" and not is_admin:
+        return "home"
     if requested in ("login", "register") and logged_in:
         return "home"
     return requested
@@ -41,7 +45,8 @@ def main():
 
     st.session_state.setdefault("page", "landing")
     logged_in = views.is_logged_in()
-    page = choose_page(st.session_state["page"], logged_in)
+    user = st.session_state.get("user") or {}
+    page = choose_page(st.session_state["page"], logged_in, bool(user.get("is_admin")))
     st.session_state["page"] = page
 
     views.render_sidebar(logged_in)
