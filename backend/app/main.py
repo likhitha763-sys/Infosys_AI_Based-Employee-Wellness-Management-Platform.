@@ -25,6 +25,7 @@ from .analyses import (
     save_analyses,
 )
 from .dashboard import build_dashboard
+from .admin import build_admin_stats, record_audit
 from .database import create_tables, get_db
 from .models import User
 from .schemas import (
@@ -265,6 +266,11 @@ def get_current_user(
         raise not_logged_in
     return user
 
+def require_admin(current_user: User = Depends(get_current_user)):
+    """Return the logged-in user only if they are an admin, otherwise raise 403."""
+    if not bool(current_user.is_admin):
+        raise HTTPException(status_code=403, detail="Admin access is required.")
+    return current_user
 
 # ---------------------------------------------------------------------------
 # Health
@@ -827,4 +833,26 @@ def read_recommendation_stats(
         logger.exception("Could not read suggestion statistics")
         raise HTTPException(
             status_code=500, detail="Your statistics could not be loaded. Please try again."
+        )
+        
+# ---------------------------------------------------------------------------
+# Admin (admin accounts only; counts only, never journal text)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/admin/stats", tags=["Admin"])
+def admin_stats(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """App-wide counts. Every view is written to the audit log first."""
+    try:
+        record_audit(db, admin, "view_stats")
+        return build_admin_stats(db)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not build the admin statistics")
+        raise HTTPException(
+            status_code=500,
+            detail="The statistics could not be loaded. Please try again.",
         )
