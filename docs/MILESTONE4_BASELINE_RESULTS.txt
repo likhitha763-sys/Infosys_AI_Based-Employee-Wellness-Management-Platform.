@@ -1,0 +1,179 @@
+MoodMentor Milestone 3 demonstration run, 2026-12-09 11:06
+Database: throwaway in-memory database (moodmentor.db is not used)
+
+========================================================================
+DEMO STEP 1: A user registers and logs in
+========================================================================
+PASS  registration returns 201   [201]
+PASS  the password is never returned
+PASS  a wrong password is refused (401)   [401]
+PASS  login returns a token   [200]
+PASS  a page that needs a login refuses a visitor (401)
+      signed in as: Demo Alice
+
+========================================================================
+DEMO STEP 2: The user selects a language (English, Telugu or Hindi)
+========================================================================
+PASS  English, Hindi, Telugu, Tamil, Malayalam, Kannada and Marathi are offered   [['en', 'hi', 'te', 'ta', 'ml', 'kn', 'mr']]
+PASS  a new user starts in English   [{'language': 'en', 'name': 'English'}]
+PASS  the suggestions endpoint exists   [200]
+PASS  choosing Telugu is accepted   [200]
+PASS  suggestions now come in Telugu
+      English tip: Be gentle with yourself today. Writing down what is weighing on you can make it feel lighter.
+      Telugu tip: ఈ రోజు మీ పట్ల మీరు సున్నితంగా ఉండండి. మీ మనసుపై భారంగా ఉన్నదాన్ని రాసుకుంటే అది తేలికగా అనిపించవచ్చు.
+
+========================================================================
+DEMO STEP 3: The user enters journal entries
+========================================================================
+(the first analysis loads the emotion model, so it can take a few seconds)
+PASS  the happy entry is analyzed and saved   [200]
+      happy entry: I am very happy today. Everything is going well!
+PASS  the sad entry is analyzed and saved   [200]
+      sad entry: I feel very sad and disappointed today.
+PASS  the mixed entry is analyzed and saved   [200]
+      mixed entry: I'm excited about the new job but also scared of failing.
+
+========================================================================
+DEMO STEP 4: The AI detects the user's emotions
+========================================================================
+      happy: sentiment Positive (compound 0.7495), emotion 😊 Happiness, confidence 0.9821
+         top 3: joy 0.98, excitement 0.29, admiration 0.25
+      sad: sentiment Negative (compound -0.7755), emotion 😢 Sadness, confidence 0.9334
+         top 3: sadness 0.93, disappointment 0.89, annoyance 0.05
+      mixed: sentiment Negative (compound -0.8225), emotion 😨 Fear, confidence 0.9399
+         top 3: fear 0.94, excitement 0.68, nervousness 0.41
+PASS  the happy entry is read as joy   [joy]
+PASS  the sad entry is read as sadness   [sadness]
+PASS  every entry has a sentiment label and an emotion
+NOTE  emotion engine that produced these results: finetuned
+
+========================================================================
+DEMO STEP 5: The recommendation engine shows suggestions
+========================================================================
+PASS  a clearly sad entry gets suggestions   [200]
+PASS  the first suggestion belongs to the sadness group
+PASS  every suggestion reaches the 0.50 threshold
+PASS  no suggestion appears twice
+PASS  at most four suggestions are shown
+      suggestions language: te
+      sadness (0.9334): ఈ రోజు మీ పట్ల మీరు సున్నితంగా ఉండండి. మీ మనసుపై భారంగా ఉన్నదాన్ని రాసుకుంటే అది తేలికగా అనిపించవచ్చు.
+      sadness (0.9334): మీ భావాలను స్నేహితులు లేదా కుటుంబ సభ్యులు వంటి నమ్మకమైన వ్యక్తితో పంచుకోవడం గురించి ఆలోచించండి.
+PASS  a neutral entry gets the neutral message, not tips
+PASS  a score of 0.49 gives no suggestions
+PASS  a score of exactly 0.50 gives suggestions
+PASS  an emotion with no suggestions is ignored safely
+PASS  an impossible score is rejected (422)   [422]
+
+========================================================================
+DEMO STEP 6: The user accepts or rejects a suggestion
+========================================================================
+PASS  the saved entry has an id   [2]
+PASS  accepting a suggestion is saved   [200]
+PASS  rejecting a suggestion is saved   [200]
+PASS  the choices are remembered for that entry   [{'choices': {'rec_sadness_1': 'accepted', 'rec_sadness_2': 'rejected'}}]
+PASS  changing your mind does not count twice   [{'accepted': 1, 'rejected': 1, 'total': 2, 'accepted_percent': 50, 'categories': [{'category': 'sadness', 'accepted': 1, 'rejected': 1}]}]
+PASS  an unknown suggestion is refused (400)   [400]
+      accepted / rejected: 1 / 1
+
+========================================================================
+DEMO STEP 7: Daily screen time is recorded (real time, about 6 seconds)
+========================================================================
+PASS  tracking is off until the user opts in   [{'enabled': False, 'consent_at': None}]
+PASS  without consent nothing is tracked   [{'tracking': False}]
+PASS  the user opts in   [{'enabled': True, 'consent_at': '2026-12-09T05:37:36.319375'}]
+      ... using the journal for 3 seconds
+      ... viewing recommendations for 2 seconds
+PASS  a heartbeat while opted in is counted   [{'tracking': True, 'today_seconds': 5}]
+PASS  an unknown activity is rejected (422)   [422]
+
+========================================================================
+DEMO STEP 8: The dashboard shows daily usage, emotions and history
+========================================================================
+PASS  today's total is about 5 seconds   [5]
+PASS  journal time and recommendation time are both recorded   [{'journal': 3, 'recommendations': 2}]
+      today: 2026-12-09: 0 h 0 min (5 s)
+      by activity (seconds): {'journal': 3, 'recommendations': 2}
+PASS  the dashboard counts the 3 saved entries   [3]
+PASS  the sentiment counts add up to 3
+PASS  emotions are counted
+PASS  the emotional rhythm has one point per entry
+      most common emotion: ['Fear', 'Happiness', 'Sadness']
+      emotion counts: {'Fear': 1, 'Happiness': 1, 'Sadness': 1}
+PASS  the history lists the 3 entries, newest first
+      suggestion choices: {'accepted': 1, 'rejected': 1, 'total': 2, 'accepted_percent': 50}
+
+========================================================================
+DEMO STEP 9: The user opens the monthly analytics
+========================================================================
+PASS  the monthly endpoint answers   [200]
+PASS  the month's total equals today's total (it is the only day)   [5]
+PASS  one day has recorded usage   [1]
+PASS  the average is over days with usage
+PASS  every day up to today is listed
+PASS  today is the most active day
+PASS  with one day of data there is no 'least active day'
+PASS  the weekly totals add up to the month's total
+PASS  a short history gets a 'limited data' insight   [[{'code': 'limited_data', 'params': {'days': 1}}]]
+PASS  the current month can be opened from the month list
+PASS  a previous month with no usage shows honest zeros   [200]
+PASS  an impossible month is rejected (422)   [422]
+      this month: 0 h 0 min (5 s), average per active day 5 s
+      insights: ['limited_data']
+
+========================================================================
+DEMO STEP 10: The user changes the language and the app follows
+========================================================================
+PASS  logging in again works   [200]
+PASS  the language chosen earlier (Telugu) survives logging out and in   [{'language': 'te', 'name': 'తెలుగు'}]
+PASS  changing to Hindi is accepted
+PASS  suggestions are now in Hindi
+      Hindi tip: आज अपने साथ नरमी बरतें। जो बात मन पर बोझ है उसे लिख देने से वह हल्की महसूस हो सकती है।
+PASS  an unsupported language is refused (400)   [400]
+PASS  a refused change keeps the old language   [{'language': 'hi', 'name': 'हिन्दी'}]
+
+========================================================================
+EXTRA CHECK A: The safety message
+========================================================================
+PASS  worrying English wording raises the safety alert   [200]
+PASS  ordinary wording does not   [200]
+
+========================================================================
+EXTRA CHECK B: Typing in your own language (Telugu)
+========================================================================
+(the first translation loads the translation model, so it can take a while)
+PASS  Telugu text is analyzed   [200]
+PASS  the language is recognized as Telugu   [te]
+PASS  an English translation is returned
+PASS  the user's own words are what comes back
+      English translation: Today I am very angry, and no one listens to me.
+      emotion: 😠 Anger (confidence 0.969)
+NOTE  translation can change the meaning. Check that the English above matches the Telugu.
+PASS  the Telugu word for suicide raises the safety alert   [200]
+
+========================================================================
+EXTRA CHECK C: Users cannot see each other's data
+========================================================================
+PASS  a second user registers   [201]
+PASS  the second user logs in
+PASS  Bob's history is empty
+PASS  Bob's dashboard is empty
+PASS  Bob has no screen time
+PASS  Bob has no suggestion choices
+PASS  Bob cannot respond to Alice's entry (404)   [404]
+PASS  Bob cannot read Alice's choices   [{'choices': {}}]
+PASS  Alice's history is unchanged
+
+========================================================================
+EXTRA CHECK D: Opting out and deleting data
+========================================================================
+PASS  the user opts out   [{'enabled': False, 'consent_at': None}]
+PASS  after opting out nothing is tracked   [{'tracking': False}]
+PASS  earlier records are kept until the user deletes them   [5]
+PASS  deleting screen time works   [200]
+PASS  screen time is then zero
+PASS  deleting all entries removes the 3 saved entries   [{'deleted': 3}]
+PASS  deleting entries also removes the choices made on them
+PASS  the dashboard is empty afterwards
+
+========================================================================
+RESULT: 86 passed, 0 failed

@@ -1,0 +1,44 @@
+﻿MoodMentor Milestone 4 pytest report, run on 2026-12-09 14:43
+============================= test session starts =============================
+platform win32 -- Python 3.14.7, pytest-9.2.0, pluggy-1.7.0 -- C:\Projects\MoodMentor\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Projects\MoodMentor
+plugins: anyio-4.15.1
+collecting ... collected 24 items
+
+backend/tests/test_admin.py::test_stats_needs_login PASSED               [  4%]
+backend/tests/test_admin.py::test_normal_user_is_refused PASSED          [  8%]
+backend/tests/test_admin.py::test_registering_cannot_create_admin PASSED [ 12%]
+backend/tests/test_admin.py::test_admin_gets_stats PASSED                [ 16%]
+backend/tests/test_admin.py::test_stats_counts_are_correct PASSED        [ 20%]
+backend/tests/test_admin.py::test_stats_never_contain_journal_text PASSED [ 25%]
+backend/tests/test_admin.py::test_admin_view_is_audited PASSED           [ 29%]
+backend/tests/test_admin.py::test_refused_request_is_not_audited PASSED  [ 33%]
+backend/tests/test_admin.py::test_me_reports_the_admin_flag PASSED       [ 37%]
+backend/tests/test_end_to_end.py::test_happy_entry_is_read_as_joy PASSED [ 41%]
+backend/tests/test_end_to_end.py::test_sad_entry_is_read_as_sadness PASSED [ 45%]
+backend/tests/test_end_to_end.py::test_analysed_entry_is_saved_in_history PASSED [ 50%]
+backend/tests/test_end_to_end.py::test_batch_of_three_entries_is_saved PASSED [ 54%]
+backend/tests/test_end_to_end.py::test_save_false_stores_nothing PASSED  [ 58%]
+backend/tests/test_end_to_end.py::test_deleting_history_removes_every_entry PASSED [ 62%]
+backend/tests/test_end_to_end.py::test_empty_entry_is_refused_and_saves_nothing PASSED [ 66%]
+backend/tests/test_end_to_end.py::test_app_recovers_after_an_empty_entry PASSED [ 70%]
+backend/tests/test_end_to_end.py::test_sad_entry_leads_to_sadness_suggestions PASSED [ 75%]
+backend/tests/test_end_to_end.py::test_full_journey_from_text_to_accepted_tip PASSED [ 79%]
+backend/tests/test_end_to_end.py::test_suggestion_threshold_is_0_50[0.49-False] PASSED [ 83%]
+backend/tests/test_end_to_end.py::test_suggestion_threshold_is_0_50[0.5-True] PASSED [ 87%]
+backend/tests/test_end_to_end.py::test_impossible_score_is_rejected PASSED [ 91%]
+backend/tests/test_end_to_end.py::test_unknown_tip_is_refused PASSED     [ 95%]
+backend/tests/test_end_to_end.py::test_other_user_cannot_answer_my_entry PASSED [100%]
+
+============================== warnings summary ===============================
+backend/tests/test_admin.py::test_stats_counts_are_correct
+  C:\Projects\MoodMentor\.venv\Lib\site-packages\vaderSentiment\vaderSentiment.py:201: DeprecationWarning: codecs.open() is deprecated. Use open() instead.
+    with codecs.open(lexicon_full_filepath, encoding='utf-8') as f:
+
+backend/tests/test_admin.py::test_stats_counts_are_correct
+  C:\Projects\MoodMentor\.venv\Lib\site-packages\vaderSentiment\vaderSentiment.py:206: DeprecationWarning: codecs.open() is deprecated. Use open() instead.
+    with codecs.open(emoji_full_filepath, encoding='utf-8') as f:
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 24 passed, 2 warnings in 31.16s =======================

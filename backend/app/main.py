@@ -7,6 +7,8 @@ sentiment.py and account logic in users.py.
 import logging
 import os
 import threading
+from datetime import date
+from typing import Literal
 from contextlib import asynccontextmanager
 from pathlib import Path
 from dotenv import load_dotenv
@@ -25,6 +27,7 @@ from .analyses import (
     save_analyses,
 )
 from .dashboard import build_dashboard
+from .admin import build_admin_stats, list_users, record_audit
 from .database import create_tables, get_db
 from .models import User
 from .schemas import (
@@ -192,26 +195,41 @@ def run_analysis(function, *arguments):
             detail="Something went wrong while analyzing the text. Please try again.",
         )
 
+URGENT_HELP_TEXT = (
+    " If you are in immediate danger, call 112 (India) now. You can also talk to "
+    "someone free of charge at any hour: Tele-MANAS on 14416 or 1-800-891-4416."
+)
+
+
+def translation_failure(status_code, detail, text):
+    """An HTTP error for a failed translation.
+
+    If the text may signal an urgent risk, the help numbers are added, so a person
+    in crisis is never left with only an error message.
+    """
+    if check_urgent(text):
+        detail = detail + URGENT_HELP_TEXT
+    return HTTPException(status_code=status_code, detail=detail)
+
+
 def run_translation(text, preferred_language):
     """Translate non-English text and turn its errors into HTTP errors."""
     try:
         return prepare_text(text, preferred_language)
     except UnsupportedTextError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise translation_failure(400, str(exc), text)
     except TranslationUnavailableError as exc:
         logger.error("Translation unavailable: %s", exc)
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise translation_failure(503, str(exc), text)
     except TranslationError as exc:
         logger.error("Translation failed: %s", exc)
-        raise HTTPException(
-            status_code=500,
-            detail="The text could not be translated. Please try again.",
+        raise translation_failure(
+            500, "The text could not be translated. Please try again.", text
         )
     except Exception:
         logger.exception("Unexpected error while translating text")
-        raise HTTPException(
-            status_code=500,
-            detail="Something went wrong while translating the text. Please try again.",
+        raise translation_failure(
+            500, "Something went wrong while translating the text. Please try again.", text
         )
 
 
@@ -250,6 +268,11 @@ def get_current_user(
         raise not_logged_in
     return user
 
+def require_admin(current_user: User = Depends(get_current_user)):
+    """Return the logged-in user only if they are an admin, otherwise raise 403."""
+    if not bool(current_user.is_admin):
+        raise HTTPException(status_code=403, detail="Admin access is required.")
+    return current_user
 
 # ---------------------------------------------------------------------------
 # Health
@@ -457,18 +480,43 @@ def analyze_multiple(
         item["safety_alert"] = check_urgent(item["original_text"])
     return {"count": len(results), "results": results}
 
+def history_filters(
+    q: str | None = Query(None, max_length=100, description="Search inside your own entries."),
+    sentiment: Literal["Positive", "Neutral", "Negative"] | None = Query(None),
+    emotion: str | None = Query(None, max_length=30, description="For example: joy, sadness, fear."),
+    date_from: date | None = Query(None, description="First day to include (YYYY-MM-DD)."),
+    date_to: date | None = Query(None, description="Last day to include (YYYY-MM-DD)."),
+):
+    """Optional search and filters for the history routes."""
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(
+            status_code=400, detail="The start date must not be after the end date."
+        )
+    return {
+        "query": q,
+        "sentiment": sentiment,
+        "emotion": emotion,
+        "date_from": date_from,
+        "date_to": date_to,
+    }
+
+
 @app.get("/api/history", response_model=HistoryResponse, tags=["Sentiment"])
 def history(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    filters: dict = Depends(history_filters),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return the logged-in user's saved analyses, newest first."""
+    """Return the logged-in user's saved analyses, newest first.
+
+    Optional search and filters narrow the list; `total` counts the matches.
+    """
     try:
         return {
-            "total": count_analyses(db, current_user.id),
-            "items": list_analyses(db, current_user.id, limit, offset),
+            "total": count_analyses(db, current_user.id, **filters),
+            "items": list_analyses(db, current_user.id, limit, offset, **filters),
         }
     except Exception:
         logger.exception("Could not read analysis history")
@@ -476,16 +524,20 @@ def history(
             status_code=500,
             detail="Your history could not be loaded. Please try again.",
         )
-        
-        
+
+
 @app.get("/api/history/export", response_model=HistoryResponse, tags=["Privacy"])
 def export_history(
+    filters: dict = Depends(history_filters),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return every saved analysis of the logged-in user (a copy of their data)."""
+    """Return every saved analysis of the logged-in user (a copy of their data).
+
+    With the optional search and filters, only the matching entries are returned.
+    """
     try:
-        items = list_all_analyses(db, current_user.id)
+        items = list_all_analyses(db, current_user.id, **filters)
         return {"total": len(items), "items": items}
     except Exception:
         logger.exception("Could not export analysis history")
@@ -493,7 +545,6 @@ def export_history(
             status_code=500,
             detail="Your data could not be exported. Please try again.",
         )
-
 
 @app.delete("/api/history", tags=["Privacy"])
 def delete_history(
@@ -812,4 +863,46 @@ def read_recommendation_stats(
         logger.exception("Could not read suggestion statistics")
         raise HTTPException(
             status_code=500, detail="Your statistics could not be loaded. Please try again."
+        )
+        
+# ---------------------------------------------------------------------------
+# Admin (admin accounts only; counts only, never journal text)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/admin/stats", tags=["Admin"])
+def admin_stats(
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """App-wide counts. Every view is written to the audit log first."""
+    try:
+        record_audit(db, admin, "view_stats")
+        return build_admin_stats(db)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not build the admin statistics")
+        raise HTTPException(
+            status_code=500,
+            detail="The statistics could not be loaded. Please try again.",
+        )
+        
+@app.get("/api/admin/users", tags=["Admin"])
+def admin_users(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    q: str | None = Query(None, max_length=100, description="Search names and emails."),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Account details of all users (no journal text). Every view is audited first."""
+    try:
+        record_audit(db, admin, "view_users")  # the search text is not stored
+        return list_users(db, limit, offset, q)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not build the admin user list")
+        raise HTTPException(
+            status_code=500,
+            detail="The user list could not be loaded. Please try again.",
         )

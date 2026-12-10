@@ -38,3 +38,7 @@ ml/data/
 ml/models/moodmentor_colab_bundle.zip
 
 moodmentor_colab_bundle.zip
+
+*.egg-info/
+build/
+dist/

@@ -31,6 +31,8 @@ SCREEN_TIME_SETTINGS_URL = f"{SCREEN_TIME_URL}/settings"
 SCREEN_TIME_HEARTBEAT_URL = f"{SCREEN_TIME_URL}/heartbeat"
 SCREEN_TIME_TODAY_URL = f"{SCREEN_TIME_URL}/today"
 SCREEN_TIME_MONTH_URL = f"{SCREEN_TIME_URL}/month"
+ADMIN_STATS_URL = f"{API_BASE_URL}/api/admin/stats"
+ADMIN_USERS_URL = f"{API_BASE_URL}/api/admin/users"
 
 
 REQUEST_TIMEOUT = 30  # seconds
@@ -39,7 +41,7 @@ MAX_BATCH_SIZE = 500  # entries per request (must match the backend)
 BACKEND_START_COMMAND = "python -m uvicorn backend.app.main:app --reload --port 8000"
 
 # For these status codes the backend sends a message meant for the user.
-MESSAGE_STATUSES = {400, 401, 404, 409, 500, 503}
+MESSAGE_STATUSES = {400, 401, 403, 404, 409, 500, 503}
 
 
 class SessionExpiredError(Exception):
@@ -293,3 +295,19 @@ def get_recommendation_choices(token, analysis_id):
 def get_recommendation_stats(token):
     """Accepted and rejected counts. Returns (data, error)."""
     return send_request("GET", RECOMMEND_STATS_URL, token=token)
+
+# ---------------------------------------------------------------------------
+# Admin (admin accounts only)
+# ---------------------------------------------------------------------------
+
+
+def get_admin_stats(token):
+    """App-wide counts. Returns (data, error_message)."""
+    return send_request("GET", ADMIN_STATS_URL, token=token)
+
+def get_admin_users(token, limit, offset, query=None):
+    """One page of the admin user list. Returns ({total, items}, error_message)."""
+    params = {"limit": limit, "offset": offset}
+    if query:
+        params["q"] = query
+    return send_request("GET", ADMIN_USERS_URL, token=token, params=params)
