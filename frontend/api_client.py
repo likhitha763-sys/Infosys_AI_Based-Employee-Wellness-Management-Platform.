@@ -32,6 +32,7 @@ SCREEN_TIME_HEARTBEAT_URL = f"{SCREEN_TIME_URL}/heartbeat"
 SCREEN_TIME_TODAY_URL = f"{SCREEN_TIME_URL}/today"
 SCREEN_TIME_MONTH_URL = f"{SCREEN_TIME_URL}/month"
 ADMIN_STATS_URL = f"{API_BASE_URL}/api/admin/stats"
+ADMIN_USERS_URL = f"{API_BASE_URL}/api/admin/users"
 
 
 REQUEST_TIMEOUT = 30  # seconds
@@ -303,3 +304,10 @@ def get_recommendation_stats(token):
 def get_admin_stats(token):
     """App-wide counts. Returns (data, error_message)."""
     return send_request("GET", ADMIN_STATS_URL, token=token)
+
+def get_admin_users(token, limit, offset, query=None):
+    """One page of the admin user list. Returns ({total, items}, error_message)."""
+    params = {"limit": limit, "offset": offset}
+    if query:
+        params["q"] = query
+    return send_request("GET", ADMIN_USERS_URL, token=token, params=params)

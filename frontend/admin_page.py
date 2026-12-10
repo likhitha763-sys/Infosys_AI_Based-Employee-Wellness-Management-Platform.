@@ -6,6 +6,7 @@ import streamlit as st
 
 import api_client
 
+USERS_PAGE_SIZE = 10
 # --- Colours: change the hex codes here and the page follows -----------------
 CARD_ACCENT = "#FF9900"  # orange edge on the number cards
 NAVY = "#232F3E"         # dark blue text
@@ -115,6 +116,82 @@ def show_choices(accepted, rejected):
     )
     st.bar_chart(table, color=[GREEN, RED])
 
+def change_users_page(step):
+    """Button callback: move to the previous or next page of users."""
+    st.session_state["admin_users_page"] = max(
+        0, st.session_state.get("admin_users_page", 0) + step
+    )
+
+
+def users_table(items):
+    """The table for one page of users."""
+    return pd.DataFrame(
+        {
+            "ID": [item["id"] for item in items],
+            "Name": [item["full_name"] for item in items],
+            "Email": [item["email"] for item in items],
+            "Role": [item["role"] for item in items],
+            "Joined": [(item["joined"] or "")[:10] for item in items],
+            "Saved entries": [item["entries"] for item in items],
+            "Last entry": [(item["last_entry_at"] or "-")[:10] for item in items],
+        }
+    )
+
+
+def render_users(token, force=False):
+    """The Users table: account details only, searchable and paged."""
+    st.subheader("Users")
+    st.caption(
+        "Account details only. Journal text is never shown here. Each time this list "
+        "is loaded it is written to the audit log (the search text is not stored)."
+    )
+
+    with st.form("admin_user_search"):
+        text = st.text_input("Search by name or email", max_chars=100)
+        submitted = st.form_submit_button("Search")
+    if submitted:
+        st.session_state["admin_users_query"] = text.strip()
+        st.session_state["admin_users_page"] = 0
+
+    query = st.session_state.get("admin_users_query", "")
+    page = st.session_state.get("admin_users_page", 0)
+    admin_id = (st.session_state.get("user") or {}).get("id")
+    key = (admin_id, query, page)
+
+    # Streamlit reruns on every click. Fetch only when the search or page changes
+    # (or on Refresh), so the audit log gets one line per real view.
+    if force or st.session_state.get("admin_users_key") != key:
+        data, error = api_client.get_admin_users(
+            token, USERS_PAGE_SIZE, page * USERS_PAGE_SIZE, query
+        )
+        if error:
+            st.error(error)
+            return
+        st.session_state["admin_users"] = data
+        st.session_state["admin_users_key"] = key
+
+    total = st.session_state["admin_users"]["total"]
+    items = st.session_state["admin_users"]["items"]
+    if not items:
+        if page > 0:  # the page number is past the end
+            st.session_state["admin_users_page"] = 0
+            st.rerun()
+        st.info("No users match your search.")
+        return
+
+    st.dataframe(users_table(items), hide_index=True)
+
+    last_page = (total - 1) // USERS_PAGE_SIZE
+    previous_column, label_column, next_column = st.columns([1, 2, 1])
+    previous_column.button(
+        "Previous", key="admin_users_previous", on_click=change_users_page,
+        args=(-1,), disabled=page == 0,
+    )
+    label_column.caption(f"Page {page + 1} of {last_page + 1} ({total} users)")
+    next_column.button(
+        "Next", key="admin_users_next", on_click=change_users_page,
+        args=(1,), disabled=page >= last_page,
+    )
 
 def render_admin():
     token = st.session_state["token"]
@@ -156,6 +233,9 @@ def render_admin():
         "Logins and entries analysed without saving are not counted."
     )    
     st.caption(f"Generated at {stats['generated_at']}")
+    
+    st.divider()
+    render_users(token, force=refresh)
 
     emotions = {
         display_emotion(label): count for label, count in analyses["by_emotion"].items()

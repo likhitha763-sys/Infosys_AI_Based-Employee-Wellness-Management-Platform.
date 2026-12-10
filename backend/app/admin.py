@@ -6,7 +6,7 @@ or a sentiment to a named user.
 
 from datetime import timedelta
 
-from sqlalchemy import func
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .models import Analysis, AuditLog, RecommendationFeedback, User, utc_now
@@ -131,3 +131,53 @@ def test_one_user_with_many_entries_counts_once(client, session_factory):
 
     assert users["with_saved_entries"] == 1
     assert users["active_last_7_days"] == 1
+    
+def list_users(db: Session, limit: int = 20, offset: int = 0, query: str | None = None):
+    """Account details for the admin Users table: no journal text, no password data.
+
+    `query` searches names and emails. A typed % or _ is searched literally.
+    """
+    conditions = []
+    if query and query.strip():
+        text = query.strip()
+        conditions.append(
+            or_(
+                User.full_name.icontains(text, autoescape=True),
+                User.email.icontains(text, autoescape=True),
+            )
+        )
+
+    # One row per user: how many entries they saved and when the latest one was.
+    usage = (
+        select(
+            Analysis.user_id.label("user_id"),
+            func.count(Analysis.id).label("entry_count"),
+            func.max(Analysis.created_at).label("last_entry_at"),
+        )
+        .group_by(Analysis.user_id)
+        .subquery()
+    )
+
+    total = db.scalar(select(func.count()).select_from(User).where(*conditions))
+    rows = db.execute(
+        select(User, usage.c.entry_count, usage.c.last_entry_at)
+        .outerjoin(usage, usage.c.user_id == User.id)
+        .where(*conditions)
+        .order_by(User.created_at.desc(), User.id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+
+    items = [
+        {
+            "id": user.id,
+            "full_name": user.full_name,
+            "email": user.email,
+            "role": "Admin" if user.is_admin else "User",
+            "joined": user.created_at.isoformat() if user.created_at else None,
+            "entries": entry_count or 0,
+            "last_entry_at": last_entry_at.isoformat() if last_entry_at else None,
+        }
+        for user, entry_count, last_entry_at in rows
+    ]
+    return {"total": total or 0, "items": items}

@@ -173,3 +173,132 @@ def test_me_reports_the_admin_flag(client, session_factory):
     user = login_headers(client, "user@example.com")
     assert client.get("/api/auth/me", headers=admin).json()["is_admin"] is True
     assert client.get("/api/auth/me", headers=user).json()["is_admin"] is False
+    
+    
+# --- the admin Users table ----------------------------------------------------
+
+
+def users_data(client, headers, **params):
+    response = client.get("/api/admin/users", params=params, headers=headers)
+    assert response.status_code == 200
+    return response.json()
+
+
+def user_emails(client, headers, **params):
+    return {item["email"] for item in users_data(client, headers, **params)["items"]}
+
+
+def test_user_list_needs_login(client):
+    assert client.get("/api/admin/users").status_code == 401
+
+
+def test_normal_user_cannot_list_users(client):
+    headers = login_headers(client, "user@example.com")
+    assert client.get("/api/admin/users", headers=headers).status_code == 403
+
+
+def test_admin_sees_account_details_only(client, session_factory):
+    admin = admin_headers(client, session_factory)
+    login_headers(client, "user@example.com")
+
+    data = users_data(client, admin)
+
+    by_email = {item["email"]: item for item in data["items"]}
+    assert data["total"] == 2
+    assert set(by_email) == {"admin@example.com", "user@example.com"}
+    assert by_email["admin@example.com"]["role"] == "Admin"
+    assert by_email["user@example.com"]["role"] == "User"
+    assert set(by_email["user@example.com"]) == {
+        "id", "full_name", "email", "role", "joined", "entries", "last_entry_at",
+    }
+
+
+def test_entry_count_and_last_entry_per_user(client, session_factory):
+    admin = admin_headers(client, session_factory)
+    user = login_headers(client, "user@example.com")
+    login_headers(client, "idle@example.com")  # never saves anything
+    for text in ["I am very happy today.", "I feel sad today."]:
+        client.post("/api/analyze", json={"text": text}, headers=user)
+
+    by_email = {item["email"]: item for item in users_data(client, admin)["items"]}
+
+    assert by_email["user@example.com"]["entries"] == 2
+    assert by_email["user@example.com"]["last_entry_at"] is not None
+    assert by_email["idle@example.com"]["entries"] == 0
+    assert by_email["idle@example.com"]["last_entry_at"] is None
+
+
+def test_user_list_never_contains_journal_text_or_password_data(client, session_factory):
+    admin = admin_headers(client, session_factory)
+    user = login_headers(client, "user@example.com")
+    client.post("/api/analyze", json={"text": PRIVATE_NOTE}, headers=user)
+
+    response = client.get("/api/admin/users", headers=admin)
+
+    assert response.status_code == 200
+    assert "PRIVATE_MARKER_8431" not in response.text
+    assert "argon2" not in response.text
+    assert "password" not in response.text
+
+
+def test_search_by_email_is_case_insensitive(client, session_factory):
+    admin = admin_headers(client, session_factory)
+    login_headers(client, "user@example.com")
+    login_headers(client, "idle@example.com")
+
+    assert user_emails(client, admin, q="IDLE") == {"idle@example.com"}
+    assert len(user_emails(client, admin, q="example")) == 3
+
+
+@pytest.mark.parametrize("symbol", ["%", "_"])
+def test_search_treats_wildcards_literally(client, session_factory, symbol):
+    admin = admin_headers(client, session_factory)
+    login_headers(client, "user@example.com")
+
+    assert users_data(client, admin, q=symbol)["total"] == 0
+
+
+def test_user_list_paging(client, session_factory):
+    admin = admin_headers(client, session_factory)
+    for name in ["a", "b", "c"]:
+        login_headers(client, f"{name}@example.com")
+
+    first = users_data(client, admin, limit=2)
+    second = users_data(client, admin, limit=2, offset=2)
+    past_end = users_data(client, admin, limit=2, offset=4)
+
+    assert first["total"] == 4 and len(first["items"]) == 2
+    assert len(second["items"]) == 2
+    assert past_end["items"] == []
+    ids = [item["id"] for item in first["items"] + second["items"]]
+    assert len(set(ids)) == 4  # no user appears on two pages
+
+
+@pytest.mark.parametrize("limit", [0, 101])
+def test_user_list_limit_is_checked(client, session_factory, limit):
+    admin = admin_headers(client, session_factory)
+    response = client.get("/api/admin/users", params={"limit": limit}, headers=admin)
+    assert response.status_code == 422
+
+
+def test_viewing_users_is_audited_without_the_search_text(client, session_factory):
+    admin = admin_headers(client, session_factory)
+    client.get("/api/admin/users", params={"q": "idle"}, headers=admin)
+
+    db = session_factory()
+    rows = db.query(models.AuditLog).all()
+    result = [(row.action, row.detail) for row in rows]
+    db.close()
+
+    assert result == [("view_users", None)]
+
+
+def test_refused_user_list_is_not_audited(client, session_factory):
+    user = login_headers(client, "user@example.com")
+    client.get("/api/admin/users", headers=user)
+
+    db = session_factory()
+    count = db.query(models.AuditLog).count()
+    db.close()
+
+    assert count == 0

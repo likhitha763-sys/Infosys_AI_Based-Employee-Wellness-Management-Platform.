@@ -27,7 +27,7 @@ from .analyses import (
     save_analyses,
 )
 from .dashboard import build_dashboard
-from .admin import build_admin_stats, record_audit
+from .admin import build_admin_stats, list_users, record_audit
 from .database import create_tables, get_db
 from .models import User
 from .schemas import (
@@ -885,4 +885,24 @@ def admin_stats(
         raise HTTPException(
             status_code=500,
             detail="The statistics could not be loaded. Please try again.",
+        )
+        
+@app.get("/api/admin/users", tags=["Admin"])
+def admin_users(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    q: str | None = Query(None, max_length=100, description="Search names and emails."),
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Account details of all users (no journal text). Every view is audited first."""
+    try:
+        record_audit(db, admin, "view_users")  # the search text is not stored
+        return list_users(db, limit, offset, q)
+    except Exception:
+        db.rollback()
+        logger.exception("Could not build the admin user list")
+        raise HTTPException(
+            status_code=500,
+            detail="The user list could not be loaded. Please try again.",
         )
