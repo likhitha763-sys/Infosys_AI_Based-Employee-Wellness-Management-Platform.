@@ -7,6 +7,8 @@ sentiment.py and account logic in users.py.
 import logging
 import os
 import threading
+from datetime import date
+from typing import Literal
 from contextlib import asynccontextmanager
 from pathlib import Path
 from dotenv import load_dotenv
@@ -478,18 +480,43 @@ def analyze_multiple(
         item["safety_alert"] = check_urgent(item["original_text"])
     return {"count": len(results), "results": results}
 
+def history_filters(
+    q: str | None = Query(None, max_length=100, description="Search inside your own entries."),
+    sentiment: Literal["Positive", "Neutral", "Negative"] | None = Query(None),
+    emotion: str | None = Query(None, max_length=30, description="For example: joy, sadness, fear."),
+    date_from: date | None = Query(None, description="First day to include (YYYY-MM-DD)."),
+    date_to: date | None = Query(None, description="Last day to include (YYYY-MM-DD)."),
+):
+    """Optional search and filters for the history routes."""
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(
+            status_code=400, detail="The start date must not be after the end date."
+        )
+    return {
+        "query": q,
+        "sentiment": sentiment,
+        "emotion": emotion,
+        "date_from": date_from,
+        "date_to": date_to,
+    }
+
+
 @app.get("/api/history", response_model=HistoryResponse, tags=["Sentiment"])
 def history(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    filters: dict = Depends(history_filters),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return the logged-in user's saved analyses, newest first."""
+    """Return the logged-in user's saved analyses, newest first.
+
+    Optional search and filters narrow the list; `total` counts the matches.
+    """
     try:
         return {
-            "total": count_analyses(db, current_user.id),
-            "items": list_analyses(db, current_user.id, limit, offset),
+            "total": count_analyses(db, current_user.id, **filters),
+            "items": list_analyses(db, current_user.id, limit, offset, **filters),
         }
     except Exception:
         logger.exception("Could not read analysis history")
@@ -497,16 +524,20 @@ def history(
             status_code=500,
             detail="Your history could not be loaded. Please try again.",
         )
-        
-        
+
+
 @app.get("/api/history/export", response_model=HistoryResponse, tags=["Privacy"])
 def export_history(
+    filters: dict = Depends(history_filters),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Return every saved analysis of the logged-in user (a copy of their data)."""
+    """Return every saved analysis of the logged-in user (a copy of their data).
+
+    With the optional search and filters, only the matching entries are returned.
+    """
     try:
-        items = list_all_analyses(db, current_user.id)
+        items = list_all_analyses(db, current_user.id, **filters)
         return {"total": len(items), "items": items}
     except Exception:
         logger.exception("Could not export analysis history")
@@ -514,7 +545,6 @@ def export_history(
             status_code=500,
             detail="Your data could not be exported. Please try again.",
         )
-
 
 @app.delete("/api/history", tags=["Privacy"])
 def delete_history(
