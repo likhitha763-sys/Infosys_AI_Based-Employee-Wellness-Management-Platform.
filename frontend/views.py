@@ -70,7 +70,10 @@ def render_sidebar(logged_in):
                 on_click=go_to, args=("home",),
             )
             if user.get("is_admin"):
-                st.button("Admin", key="side_admin", on_click=go_to, args=("admin",))
+                st.button(
+                    localization.tr("admin_menu", "Admin"), key="side_admin",
+                    on_click=go_to, args=("admin",),
+                )
             st.button(localization.t("btn_logout"), key="side_logout", on_click=log_out)
         else:
             st.button("Home", key="side_landing", on_click=go_to, args=("landing",))
