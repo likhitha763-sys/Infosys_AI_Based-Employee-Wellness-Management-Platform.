@@ -588,8 +588,8 @@ def dashboard(
 
 @app.get("/api/resources", response_model=ResourcesResponse, tags=["Resources"])
 def read_resources(current_user: User = Depends(get_current_user)):
-    """Fixed wellness resources and help contacts. Requires a login token."""
-    return get_resources()     
+    """Fixed wellness resources and help contacts, in the user's saved language."""
+    return get_resources(current_user.preferred_language)     
 
 
 # ---------------------------------------------------------------------------

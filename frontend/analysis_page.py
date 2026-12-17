@@ -1253,7 +1253,7 @@ def render_resources_section():
                 for number, step in enumerate(item["steps"], start=1):
                     st.write(f"{number}. {step}")
 
-    st.subheader("Need to talk to someone now?")
+    st.subheader(screen("rs_help_title", "Need to talk to someone now?"))
     for contact in data["help_contacts"]:
         st.markdown(f"**{contact['name']}**: {contact['contact']}  \n{contact['note']}")
 

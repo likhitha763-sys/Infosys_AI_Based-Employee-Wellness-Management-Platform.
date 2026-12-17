@@ -253,5 +253,6 @@
   "pv_del_title": "Delete my saved analyses",
   "pv_del_caption": "This permanently removes every saved analysis from your account and cannot be undone. Your account itself is not deleted.",
   "pv_btn_delete": "Delete all my saved analyses",
-  "pv_deleted": "Deleted {count} saved analyses."
+  "pv_deleted": "Deleted {count} saved analyses.",
+  "rs_help_title": "Need to talk to someone now?"
 }
