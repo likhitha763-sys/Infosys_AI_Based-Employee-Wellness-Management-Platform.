@@ -1,0 +1,16 @@
+MoodMentor Milestone 4 benchmark: batch analysis of 500 entries
+Run on 2026-12-09 13:52
+Machine: Intel64 Family 6 Model 154 Stepping 4, GenuineIntel, 12 logical CPUs, Python 3.14.7, Windows 11
+PyTorch 2.14.1+cpu, GPU available: False
+Data: 500 synthetic English entries (25 different sentences repeated)
+Database: throwaway in-memory database, results are saved (save=true)
+
+First request (includes loading the emotion model): 18.7 s
+Run 1: 500 entries in 12.5 s (40.0 entries/s), 500 with an emotion, engine: finetuned
+Run 2: 500 entries in 16.9 s (29.6 entries/s), 500 with an emotion, engine: finetuned
+Run 3: 500 entries in 17.0 s (29.4 entries/s), 500 with an emotion, engine: finetuned
+
+Median of 3 runs: 16.9 s for 500 entries
+Target: under 120 s
+RESULT: target MET
+Note: measured on this machine only, with short synthetic entries. Longer real entries or other hardware can be slower.

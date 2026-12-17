@@ -38,6 +38,7 @@ LATER_COLUMNS = {
         "preferred_language": "VARCHAR(5) DEFAULT 'en'",
         "screen_time_consent": "BOOLEAN DEFAULT 0",
         "screen_time_consent_at": "DATETIME",
+        "is_admin": "BOOLEAN DEFAULT 0",
     },
 }
 

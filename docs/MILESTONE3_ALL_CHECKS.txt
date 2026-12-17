@@ -1,0 +1,45 @@
+﻿
+Test                                     Result
+----                                     ------
+backend/check_api.py                     pass  
+backend/check_bert_integration.py        pass  
+backend/check_dashboard.py               pass  
+backend/check_database.py                pass  
+backend/check_emotion.py                 pass  
+backend/check_emotion_api.py             pass  
+backend/check_emotion_model.py           pass  
+backend/check_error_handling.py          pass  
+backend/check_goals.py                   pass  
+backend/check_language.py                pass  
+backend/check_migration.py               pass  
+backend/check_privacy.py                 pass  
+backend/check_recommendations.py         pass  
+backend/check_rec_feedback.py            pass  
+backend/check_resources.py               pass  
+backend/check_safety.py                  pass  
+backend/check_screen_time.py             pass  
+backend/check_screen_time_analytics.py   pass  
+backend/check_screen_time_schema.py      pass  
+backend/check_security.py                pass  
+backend/check_sentiment.py               pass  
+backend/check_translation.py             pass  
+backend/check_users.py                   pass  
+frontend/check_analysis_page.py          pass  
+frontend/check_charts.py                 pass  
+frontend/check_chart_translation.py      pass  
+frontend/check_checkin_translation.py    pass  
+frontend/check_dashboard_page.py         pass  
+frontend/check_dashboard_translation.py  pass  
+frontend/check_emotion_cards.py          FAIL  
+frontend/check_emotion_display.py        pass  
+frontend/check_goal_helpers.py           FAIL  
+frontend/check_menu_translations.py      pass  
+frontend/check_model_performance.py      FAIL  
+frontend/check_page_structure.py         pass  
+frontend/check_recommendation_helpers.py pass  
+frontend/check_report_translation.py     pass  
+frontend/check_screen_time_helpers.py    pass  
+frontend/check_validation.py             FAIL  
+
+
+

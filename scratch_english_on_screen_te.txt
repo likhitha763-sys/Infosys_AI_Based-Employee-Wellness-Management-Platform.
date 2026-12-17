@@ -1,0 +1,234 @@
+Language: te
+
+=== Dashboard: 69 texts, 5 still English ===
+  [title] స్వాగతం, Ramesh Tadepalli
+  [info] Please tick the first box under 'Consent and saving choices' to start analysing text.
+  [checkbox label] I understand that MoodMentor is not a diagnosis or clinical assessment, and I agree to my text being analysed by the sentiment and emotion models.
+  [checkbox label] Save my results to my account history (untick to analyse without saving).
+  [expander label] Consent and saving choices
+
+=== Wellness Check-in: 22 texts, 12 still English ===
+  [subheader] Upload a TXT file
+  [subheader] Upload a CSV file
+  [caption] Upload a file to continue.
+  [caption] Upload a file to continue. The first row should contain column names.
+  [info] Please tick the first box under 'Consent and saving choices' to start analysing text.
+  [checkbox label] I understand that MoodMentor is not a diagnosis or clinical assessment, and I agree to my text being analysed by the sentiment and emotion models.
+  [checkbox label] Save my results to my account history (untick to analyse without saving).
+  [text_area label] Journal entry
+  [radio label] How should the file be split?
+  [radio option] Whole file as one entry
+  [radio option] One entry per line
+  [expander label] Consent and saving choices
+
+=== Model Performance: 74 texts, 66 still English ===
+  [title] Model Performance
+  [markdown] Saved results of the offline evaluation. These numbers are not recalculated here, and they are not a clinical assessment.
+  [markdown] #### Planned targets and results
+  [markdown] #### GoEmotions test set (28 emotions, multi-label)
+  [markdown] **Results by label grouping**
+  [markdown] **Per-emotion results**
+  [caption] Results are reported as measured. No target was changed to fit the numbers.
+  [caption] 5,385 test comments. One decision threshold (0.7) was chosen on the validation set only.
+  [caption] Accuracy looks high because most of the 28 decisions for any text are an easy 'this emotion is absent'. Macro F1 gives every emotion equal weight, so weak results on rare emotions show up there.
+  [caption] Emotions with very few test examples (such as grief, relief and pride) have unreliable scores.
+  [info] Please tick the first box under 'Consent and saving choices' to start analysing text.
+  [checkbox label] I understand that MoodMentor is not a diagnosis or clinical assessment, and I agree to my text being analysed by the sentiment and emotion models.
+  [checkbox label] Save my results to my account history (untick to analyse without saving).
+  [selectbox label] Show the confusion matrix for one emotion:
+  [selectbox option] admiration
+  [selectbox option] amusement
+  [selectbox option] anger
+  [selectbox option] annoyance
+  [selectbox option] approval
+  [selectbox option] caring
+  [selectbox option] confusion
+  [selectbox option] curiosity
+  [selectbox option] desire
+  [selectbox option] disappointment
+  [selectbox option] disapproval
+  [selectbox option] disgust
+  [selectbox option] embarrassment
+  [selectbox option] excitement
+  [selectbox option] fear
+  [selectbox option] gratitude
+  [selectbox option] grief
+  [selectbox option] love
+  [selectbox option] nervousness
+  [selectbox option] optimism
+  [selectbox option] pride
+  [selectbox option] realization
+  [selectbox option] relief
+  [selectbox option] remorse
+  [selectbox option] sadness
+  [selectbox option] surprise
+  [selectbox option] neutral
+  [radio label] Model
+  [radio option] BERT (fine-tuned)
+  [radio option] DistilBERT (fine-tuned)
+  [radio label] Show results for
+  [radio option] GoEmotions (28 emotions)
+  [radio option] SemEval-2018 tweets
+  [radio option] ISEAR (held out)
+  [expander label] Consent and saving choices
+  [metric label] Macro F1
+  [metric label] Macro precision
+  [metric label] Macro recall
+  [metric label] Micro F1
+  [metric label] Accuracy per yes/no decision
+  [metric label] Exact match (all 28 decisions right)
+  [table column] Measure
+  [table column] Planned target
+  [table column] Result
+  [table column] Status
+  [table column] View
+  [table column] Macro F1
+  [table column] Micro F1
+  [table column] Class
+  [table column] Precision
+  [table column] Recall
+  [table column] Support
+
+=== Wellness Goals: 11 texts, 10 still English ===
+  [markdown] Set small, specific goals for your well-being and tick them off as you go.
+  [info] Please tick the first box under 'Consent and saving choices' to start analysing text.
+  [info] You have no goals yet. Add your first one above.
+  [button label] Add goal
+  [checkbox label] I understand that MoodMentor is not a diagnosis or clinical assessment, and I agree to my text being analysed by the sentiment and emotion models.
+  [checkbox label] Save my results to my account history (untick to analyse without saving).
+  [text_input label] New goal
+  [text_input placeholder] For example: Walk for 10 minutes every day
+  [date_input label] Target date (optional)
+  [expander label] Consent and saving choices
+
+=== Wellness Resources: 47 texts, 46 still English ===
+  [subheader] Calm down
+  [subheader] Understand your feelings
+  [subheader] Look after yourself
+  [subheader] Get support
+  [subheader] Need to talk to someone now?
+  [markdown] A short exercise that can help your body settle when you feel tense.
+  [markdown] 1. Sit or lie down somewhere comfortable.
+  [markdown] 2. Breathe in slowly through your nose for about 4 counts.
+  [markdown] 3. Breathe out slowly through your mouth for about 6 counts.
+  [markdown] 4. Repeat for 2 to 5 minutes. Stop if you feel dizzy.
+  [markdown] A way to bring your attention back to the present when thoughts race.
+  [markdown] 1. Name 5 things you can see.
+  [markdown] 2. Name 4 things you can touch.
+  [markdown] 3. Name 3 things you can hear.
+  [markdown] 4. Name 2 things you can smell.
+  [markdown] 5. Name 1 thing you can taste.
+  [markdown] Putting feelings into words can make them easier to look at.
+  [markdown] 1. Set a timer for 5 minutes.
+  [markdown] 2. Write what happened and how you feel, without worrying about spelling.
+  [markdown] 3. Add a Wellness Check-in entry in MoodMentor if you want to track it over time.
+  [markdown] Light movement is a simple way to change how a heavy day feels.
+  [markdown] 1. Go for a 10-minute walk, preferably outside.
+  [markdown] 2. Stretch your neck, shoulders and back for a few minutes.
+  [markdown] 3. Choose something you enjoy so it is easier to repeat.
+  [markdown] Regular sleep supports mood and concentration.
+  [markdown] 1. Try to go to bed and wake up at about the same time each day.
+  [markdown] 2. Put screens away 30 to 60 minutes before bed.
+  [markdown] 3. Avoid caffeine late in the day.
+  [markdown] 4. Keep your room dark, quiet and cool.
+  [markdown] Feelings are often easier to carry when someone else knows about them.
+  [markdown] 1. Pick one person you trust, such as a friend, family member or mentor.
+  [markdown] 2. Send a short message or ask if they have time to talk.
+  [markdown] 3. If the feelings last for weeks or affect daily life, consider a counsellor, your college counselling service or a doctor.
+  [markdown] **Emergency services (India)**: 112 If you or someone else is in immediate danger.
+  [markdown] **Tele-MANAS (India)**: 14416 or 1-800-891-4416 Free mental health support, 24 hours a day, 7 days a week.
+  [info] Please tick the first box under 'Consent and saving choices' to start analysing text.
+  [info] These are general self-care ideas, not medical advice or treatment. MoodMentor cannot diagnose anything. If you are worried about your well-being, please talk to someone you trust or a qualified professional.
+  [checkbox label] I understand that MoodMentor is not a diagnosis or clinical assessment, and I agree to my text being analysed by the sentiment and emotion models.
+  [checkbox label] Save my results to my account history (untick to analyse without saving).
+  [expander label] Consent and saving choices
+  [expander label] Slow breathing
+  [expander label] 5-4-3-2-1 grounding
+  [expander label] Write it down
+  [expander label] Move your body
+  [expander label] A steadier sleep routine
+  [expander label] Reach out to someone
+
+=== My History: 58 texts, 22 still English ===
+  [subheader] Your saved analyses
+  [markdown] It is good to see positive feelings. Note what contributed to them so you can return to it later.
+  [markdown] Consider sharing your good news or kind words with someone who matters to you.
+  [caption] Page 1 of 6 (58 saved analyses)
+  [info] Please tick the first box under 'Consent and saving choices' to start analysing text.
+  [button label] Refresh history
+  [button label] Previous
+  [button label] Next
+  [checkbox label] I understand that MoodMentor is not a diagnosis or clinical assessment, and I agree to my text being analysed by the sentiment and emotion models.
+  [checkbox label] Save my results to my account history (untick to analyse without saving).
+  [selectbox label] Show the full report for:
+  [selectbox option] 2026-12-10 13:19 UTC | Today is one of the happiest days of my life. I...
+  [selectbox option] 2026-12-09 13:47 UTC | Good morning. I'm presenting Milestone 4 of Moo...
+  [selectbox option] 2026-12-09 13:37 UTC | Today is one of the happiest days of my life. I...
+  [selectbox option] 2026-12-09 13:36 UTC | Today is one of the happiest days of my life. I...
+  [selectbox option] 2026-12-08 03:45 UTC | i am feel so exicted today
+  [expander label] Consent and saving choices
+  [table column] Date
+  [table column] Text
+  [table column] Emotion
+  [table column] Sentiment
+  [table column] Compound
+
+=== Screen Time: 36 texts, 30 still English ===
+  [subheader] Simple insights
+  [markdown] **What is tracked:** the time MoodMentor is open while you are signed in, and which part of the app you are in (for example the dashboard). Your journal text is never part of this. Records are stored with your account an
+  [markdown] This permanently deletes all of your recorded screen time. Your journal entries and other data are not affected.
+  [caption] Nothing has been recorded today yet.
+  [caption] Based on 11 day(s) with recorded usage.
+  [caption] Weeks start on Monday. The first and last week may be partial.
+  [caption] These are simple observations about how much you use the app. They are not health advice or a diagnosis.
+  [info] Please tick the first box under 'Consent and saving choices' to start analysing text.
+  [button label] Refresh
+  [button label] Delete my records
+  [checkbox label] I understand that MoodMentor is not a diagnosis or clinical assessment, and I agree to my text being analysed by the sentiment and emotion models.
+  [checkbox label] Save my results to my account history (untick to analyse without saving).
+  [checkbox label] I understand this cannot be undone
+  [toggle label] Track my screen time in MoodMentor
+  [selectbox label] Month
+  [selectbox option] December 2026
+  [expander label] Consent and saving choices
+  [expander label] Delete my screen-time records
+  [metric label] Total this month
+  [metric value] 4 h 21 min
+  [metric label] Average per day used
+  [metric help] Average over days with recorded usage, compared with the previous month.
+  [metric label] Most active day
+  [metric label] Least active day
+  [tab] Today
+  [tab] Monthly analytics
+  [tab] Daily
+  [tab] Trend
+  [tab] Weekly
+  [tab] By activity
+
+=== Privacy & Data: 13 texts, 12 still English ===
+  [subheader] Your data and privacy
+  [markdown] When saving is switched on, MoodMentor stores your text, its sentiment scores, and the detected emotion with its confidence in your account. The emotion result is an estimate, not a diagnosis. You can download or delete 
+  [markdown] #### Download my data
+  [markdown] #### Delete my saved analyses
+  [caption] This permanently removes every saved analysis from your account and cannot be undone. Your account itself is not deleted.
+  [info] Please tick the first box under 'Consent and saving choices' to start analysing text.
+  [button label] Prepare my data export
+  [button label] Delete all my saved analyses
+  [checkbox label] I understand that MoodMentor is not a diagnosis or clinical assessment, and I agree to my text being analysed by the sentiment and emotion models.
+  [checkbox label] Save my results to my account history (untick to analyse without saving).
+  [checkbox label] I understand this cannot be undone.
+  [expander label] Consent and saving choices
+
+=== Check-in after an English entry: could not run (ValueError: list.index(x): x not in list) ===
+
+=== Check-in after a Telugu entry: could not run (ValueError: list.index(x): x not in list) ===
+
+Summary
+  Dashboard: 5 of 69 texts still English
+  Wellness Check-in: 12 of 22 texts still English
+  Model Performance: 66 of 74 texts still English
+  Wellness Goals: 10 of 11 texts still English
+  Wellness Resources: 46 of 47 texts still English
+  My History: 22 of 58 texts still English
+  Screen Time: 30 of 36 texts still English
+  Privacy & Data: 12 of 13 texts still English

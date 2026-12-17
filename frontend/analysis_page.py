@@ -496,26 +496,35 @@ def results_table(results):
     )
 
 
-def history_table(items):
+def history_table(items, labels=None, column_names=None):
     """The table for one page of saved history."""
+    names = {
+        "date": "Date", "text": "Text", "emotion": "Emotion",
+        "sentiment": "Sentiment", "compound": "Compound",
+        **(column_names or {}),
+    }
     return pd.DataFrame(
         {
-            "Date": [format_time(item["created_at"]) for item in items],
-            "Text": [shorten(item["original_text"]) for item in items],
-            "Emotion": [emotion_text(item) for item in items],
-            "Sentiment": [item["sentiment"] for item in items],
-            "Compound": [item["compound_score"] for item in items],
+            names["date"]: [format_time(item["created_at"]) for item in items],
+            names["text"]: [shorten(item["original_text"]) for item in items],
+            names["emotion"]: [emotion_text(item, labels) for item in items],
+            names["sentiment"]: [
+                charts.translate_sentiment(item["sentiment"], labels) for item in items
+            ],
+            names["compound"]: [item["compound_score"] for item in items],
         }
     )
-    
-LANGUAGE_NAMES = {
-    "hi": "Hindi",
-    "mr": "Marathi",
-    "te": "Telugu",
-    "ta": "Tamil",
-    "ml": "Malayalam",
-    "kn": "Kannada",
-}
+
+
+def table_columns():
+    """The table column names in the user's language."""
+    return {
+        "date": screen("dash_col_date", "Date"),
+        "text": screen("dash_col_text", "Text"),
+        "emotion": screen("dash_col_emotion", "Emotion"),
+        "sentiment": screen("dash_col_sentiment", "Sentiment"),
+        "compound": screen("dash_col_compound", "Compound"),
+    }
 
 
 def render_translation_notice(result, key_prefix):
@@ -953,8 +962,8 @@ def change_history_page(step):
 
 def render_history_section():
     """Tab 4: the user's saved analyses, newest first."""
-    st.subheader("Your saved analyses")
-    st.button("Refresh history", key="history_refresh")
+    st.subheader(screen("hi_title", "Your saved analyses"))
+    st.button(screen("hi_refresh", "Refresh history"), key="history_refresh")
 
     page = st.session_state.get("history_page", 0)
     data, error = api_client.get_history(
@@ -966,28 +975,38 @@ def render_history_section():
 
     total, items = data["total"], data["items"]
     if total == 0:
-        st.info("You have no saved analyses yet. Analyze some text and it will appear here.")
+        st.info(
+            screen(
+                "hi_none",
+                "You have no saved analyses yet. Analyze some text and it will appear here.",
+            )
+        )
         return
     if not items:  # the page number is past the end
         st.session_state["history_page"] = 0
         st.rerun()
 
-    st.dataframe(history_table(items), hide_index=True)
+    st.dataframe(history_table(items, active_labels(), table_columns()), hide_index=True)
 
     last_page = (total - 1) // HISTORY_PAGE_SIZE
     previous_column, label_column, next_column = st.columns([1, 2, 1])
     previous_column.button(
-        "Previous", key="history_previous", on_click=change_history_page,
+        screen("hi_prev", "Previous"), key="history_previous", on_click=change_history_page,
         args=(-1,), disabled=page == 0,
     )
-    label_column.caption(f"Page {page + 1} of {last_page + 1} ({total} saved analyses)")
+    label_column.caption(
+        screen(
+            "hi_page", "Page {page} of {last} ({total} saved analyses)",
+            page=page + 1, last=last_page + 1, total=total,
+        )
+    )
     next_column.button(
-        "Next", key="history_next", on_click=change_history_page,
+        screen("hi_next", "Next"), key="history_next", on_click=change_history_page,
         args=(1,), disabled=page >= last_page,
     )
 
     chosen = st.selectbox(
-        "Show the full report for:",
+        screen("hi_select", "Show the full report for:"),
         list(range(len(items))),
         format_func=lambda index: (
             f"{format_time(items[index]['created_at'])}  |  "
@@ -1004,15 +1023,18 @@ def render_history_section():
 
 def render_privacy_section():
     """Tab: download or delete the user's saved data."""
-    st.subheader("Your data and privacy")
+    st.subheader(screen("pv_title", "Your data and privacy"))
     st.write(
-        "When saving is switched on, MoodMentor stores your text, its sentiment scores, "
-        "and the detected emotion with its confidence in your account. The emotion result "
-        "is an estimate, not a diagnosis. You can download or delete your saved analyses here."
+        screen(
+            "pv_intro",
+            "When saving is switched on, MoodMentor stores your text, its sentiment scores, "
+            "and the detected emotion with its confidence in your account. The emotion result "
+            "is an estimate, not a diagnosis. You can download or delete your saved analyses here.",
+        )
     )
 
-    st.markdown("#### Download my data")
-    if st.button("Prepare my data export", key="export_prepare"):
+    st.markdown("#### " + screen("pv_dl_title", "Download my data"))
+    if st.button(screen("pv_btn_prepare", "Prepare my data export"), key="export_prepare"):
         data, error = api_client.export_history(get_token())
         if error:
             st.error(error)
@@ -1023,20 +1045,31 @@ def render_privacy_section():
             st.session_state["export_count"] = data["total"]
     if st.session_state.get("export_json"):
         st.download_button(
-            f"Download {st.session_state['export_count']} saved analyses (JSON)",
+            screen(
+                "pv_btn_download", "Download {count} saved analyses (JSON)",
+                count=st.session_state["export_count"],
+            ),
             data=st.session_state["export_json"],
             file_name="moodmentor_my_data.json",
             mime="application/json",
             key="export_download",
         )
 
-    st.markdown("#### Delete my saved analyses")
+    st.markdown("#### " + screen("pv_del_title", "Delete my saved analyses"))
     st.caption(
-        "This permanently removes every saved analysis from your account and cannot be "
-        "undone. Your account itself is not deleted."
+        screen(
+            "pv_del_caption",
+            "This permanently removes every saved analysis from your account and cannot be "
+            "undone. Your account itself is not deleted.",
+        )
     )
-    confirmed = st.checkbox("I understand this cannot be undone.", key="delete_confirm")
-    if st.button("Delete all my saved analyses", key="delete_button", disabled=not confirmed):
+    confirmed = st.checkbox(
+        screen("gl_confirm", "I understand this cannot be undone."), key="delete_confirm"
+    )
+    if st.button(
+        screen("pv_btn_delete", "Delete all my saved analyses"),
+        key="delete_button", disabled=not confirmed,
+    ):
         data, error = api_client.delete_history(get_token())
         if error:
             st.error(error)
@@ -1044,7 +1077,7 @@ def render_privacy_section():
             for key in ("txt_results", "csv_results", "single_result", "export_json", "export_count"):
                 st.session_state.pop(key, None)
             st.session_state["history_page"] = 0
-            st.success(f"Deleted {data['deleted']} saved analyses.")
+            st.success(screen("pv_deleted", "Deleted {count} saved analyses.", count=data["deleted"]))
 
 
 def render_checkin():
@@ -1113,23 +1146,34 @@ def render_emotion_analytics():
 def render_goals_section():
     """Page: set wellness goals, tick them off, and delete them."""
     st.title(menu_label("Wellness Goals"))
-    st.write("Set small, specific goals for your well-being and tick them off as you go.")
+    st.write(
+        screen(
+            "gl_intro",
+            "Set small, specific goals for your well-being and tick them off as you go.",
+        )
+    )
 
     with st.form("goal_form", clear_on_submit=True):
         title = st.text_input(
-            "New goal", max_chars=200, placeholder="For example: Walk for 10 minutes every day"
+            screen("gl_new_label", "New goal"),
+            max_chars=200,
+            placeholder=screen("gl_new_placeholder", "For example: Walk for 10 minutes every day"),
+            key="goal_title_input",
         )
-        target = st.date_input("Target date (optional)", value=None, min_value=date.today())
-        submitted = st.form_submit_button("Add goal")
+        target = st.date_input(
+            screen("gl_target_label", "Target date (optional)"),
+            value=None, min_value=date.today(), key="goal_target_input",
+        )
+        submitted = st.form_submit_button(screen("gl_btn_add", "Add goal"))
     if submitted:
         if not title.strip():
-            st.warning("Please type a goal first.")
+            st.warning(screen("gl_warn_empty", "Please type a goal first."))
         else:
             _, add_error = api_client.add_goal(get_token(), title.strip(), target)
             if add_error:
                 st.error(add_error)
             else:
-                st.success("Goal added.")
+                st.success(screen("gl_added", "Goal added."))
 
     data, error = api_client.get_goals(get_token())
     if error:
@@ -1137,17 +1181,20 @@ def render_goals_section():
         return
     goals = data["items"]
     if not goals:
-        st.info("You have no goals yet. Add your first one above.")
+        st.info(screen("gl_none", "You have no goals yet. Add your first one above."))
         return
 
     done, total = goal_helpers.progress_counts(goals)
-    st.progress(done / total, text=f"{done} of {total} goals completed")
+    st.progress(
+        done / total,
+        text=screen("gl_progress", "{done} of {total} goals completed", done=done, total=total),
+    )
 
     for goal in goals:
         goal_id = goal["id"]
         columns = st.columns([1, 6, 3, 2])
         checked = columns[0].checkbox(
-            "Done", value=goal["completed"], key=f"goal_done_{goal_id}",
+            screen("gl_done", "Done"), value=goal["completed"], key=f"goal_done_{goal_id}",
             label_visibility="collapsed",
         )
         if checked != goal["completed"]:
@@ -1163,16 +1210,21 @@ def render_goals_section():
         if note:
             columns[2].caption(note)
 
-        if columns[3].button("Delete", key=f"goal_delete_{goal_id}"):
+        if columns[3].button(screen("gl_btn_delete", "Delete"), key=f"goal_delete_{goal_id}"):
             _, delete_error = api_client.delete_goal(get_token(), goal_id)
             if delete_error:
                 st.error(delete_error)
             else:
                 st.rerun()
 
-    st.markdown("#### Delete all my goals")
-    confirmed = st.checkbox("I understand this cannot be undone.", key="goals_delete_confirm")
-    if st.button("Delete all my goals", key="goals_delete_all", disabled=not confirmed):
+    st.markdown("#### " + screen("gl_del_all_title", "Delete all my goals"))
+    confirmed = st.checkbox(
+        screen("gl_confirm", "I understand this cannot be undone."), key="goals_delete_confirm"
+    )
+    if st.button(
+        screen("gl_btn_del_all", "Delete all my goals"),
+        key="goals_delete_all", disabled=not confirmed,
+    ):
         _, delete_error = api_client.delete_all_goals(get_token())
         if delete_error:
             st.error(delete_error)
@@ -1201,7 +1253,7 @@ def render_resources_section():
                 for number, step in enumerate(item["steps"], start=1):
                     st.write(f"{number}. {step}")
 
-    st.subheader("Need to talk to someone now?")
+    st.subheader(screen("rs_help_title", "Need to talk to someone now?"))
     for contact in data["help_contacts"]:
         st.markdown(f"**{contact['name']}**: {contact['contact']}  \n{contact['note']}")
 

@@ -3,6 +3,16 @@
 This module has no web code and no database. FastAPI (main.py) calls it.
 The content is general information, not medical advice.
 """
+import json
+import logging
+from functools import lru_cache
+from pathlib import Path
+
+from .i18n import DEFAULT_LANGUAGE, is_supported
+
+logger = logging.getLogger("moodmentor")
+
+RESOURCES_DIR = Path(__file__).resolve().parent / "locales" / "resources"
 
 DISCLAIMER = (
     "These are general self-care ideas, not medical advice or treatment. "
@@ -99,10 +109,60 @@ HELP_CONTACTS = [
 ]
 
 
-def get_resources():
-    """Everything the Resources page needs."""
+@lru_cache(maxsize=None)
+def _translation(language):
+    """Translated texts for one language, or None (English, unknown, missing or broken file)."""
+    if not language or language == DEFAULT_LANGUAGE or not is_supported(language):
+        return None
+    try:
+        with open(RESOURCES_DIR / f"{language}.json", encoding="utf-8") as file:
+            return json.load(file)
+    except (OSError, ValueError):
+        logger.warning("No usable resources translation for %s; using English.", language)
+        return None
+
+
+def get_resources(language=DEFAULT_LANGUAGE):
+    """Everything the Resources page needs, in the given language.
+
+    Anything without a translation is shown in English. The help numbers always
+    come from the English source above, so a translation can never change them.
+    """
+    texts = _translation(language)
+    if texts is None:
+        return {"disclaimer": DISCLAIMER, "items": RESOURCES, "help_contacts": HELP_CONTACTS}
+
+    categories = texts.get("categories", {})
+    translated_items = texts.get("items", {})
+    items = []
+    for item in RESOURCES:
+        translated = translated_items.get(item["id"])
+        if not translated or len(translated.get("steps", [])) != len(item["steps"]):
+            items.append(item)  # a missing or mismatched translation falls back to English
+            continue
+        items.append(
+            {
+                "id": item["id"],
+                "category": categories.get(item["category"], item["category"]),
+                "title": translated["title"],
+                "summary": translated["summary"],
+                "steps": list(translated["steps"]),
+            }
+        )
+
+    translated_contacts = texts.get("help_contacts", {})
+    contacts = []
+    for contact in HELP_CONTACTS:
+        translated = translated_contacts.get(contact["name"], {})
+        contacts.append(
+            {
+                "name": translated.get("name") or contact["name"],
+                "contact": contact["contact"],
+                "note": translated.get("note") or contact["note"],
+            }
+        )
     return {
-        "disclaimer": DISCLAIMER,
-        "items": RESOURCES,
-        "help_contacts": HELP_CONTACTS,
+        "disclaimer": texts.get("disclaimer") or DISCLAIMER,
+        "items": items,
+        "help_contacts": contacts,
     }

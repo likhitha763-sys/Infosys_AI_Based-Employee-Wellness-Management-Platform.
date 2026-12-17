@@ -1,0 +1,4 @@
+﻿entry,text,sentiment,compound_score,emotion,emotion_confidence,safety_alert
+1,I am very happy today. Everything is going well!,Positive,0.7495,joy,0.9821,False
+2,I feel very sad and disappointed today.,Negative,-0.7755,sadness,0.9334,False
+3,I'm excited about the new job but also scared of failing.,Negative,-0.8225,fear,0.9399,False
